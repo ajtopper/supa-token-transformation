@@ -23,6 +23,7 @@ Produce a complete, implementation-ready PRD (`docs/PRD.md`) and Technical Speci
 
 - [Investigate Foundry VTT v14 APIs for Scene Controls, ApplicationV2, Tokens, Active Effects, and Macros](./issues/01-foundry-v14-api-surface.md): Foundry v14 uses Record-based `controls.tokens.tools` with `onChange`, `HandlebarsApplicationMixin(ApplicationV2)`, `TokenDocument#texture`/`ring` + `actorLink`/`delta`, `ActiveEffect#system.changes` (v14 breaking change), and `Macro.create`/`Folder.create`.
 - [Investigate Sequencer and socketlib capabilities and Foundry v14 compatibility](./issues/02-sequencer-and-socketlib-capabilities.md): Sequencer `4.x` (prefer `.webm` over GIF/animated WebP) and `socketlib` `v1.1.4` (`"socket": true` required) are v14-ready; `canvas.animatePan` sync must account for `aeris-smooth-camera` / `aeris-cinematic-view` hooks.
+- [Define Transformation Profile multiplicity, Stage progression semantics, and Linked vs Unlinked Token behavior](./issues/03-domain-model-profiles-and-stages.md): Multiple Profiles per Actor (`1..10` independent snapshot Stages over `Base State`); unlinked mutates `TokenDocument` + synthetic Actor, linked mutates World `Actor` + all linked tokens in the current Scene (`Transition Choreography` on triggered token only).
 
 ## Not yet specified
 
