@@ -1,0 +1,94 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { setupFoundryMock, MockActor, MockTokenDocument } from "./helpers/foundry-mock.mjs";
+import {
+  createDefaultProfile,
+  createDefaultStage,
+  validateAndNormalizeProfile,
+  exportProfileJson,
+  importProfileJson
+} from "../scripts/core/schema.mjs";
+import {
+  getActorProfiles,
+  saveActorProfiles,
+  getRuntimeState,
+  setRuntimeState,
+  clearRuntimeState
+} from "../scripts/core/state-store.mjs";
+
+test("createDefaultProfile seeds 3 stages by default and caps at 10", () => {
+  setupFoundryMock();
+  const profile = createDefaultProfile({ name: "Infernal Form", stageCount: 3 });
+  assert.equal(profile.name, "Infernal Form");
+  assert.equal(profile.stages.length, 3);
+  assert.deepEqual(profile.stages.map((s) => s.index), [1, 2, 3]);
+
+  const capped = createDefaultProfile({ name: "Too Many", stageCount: 25 });
+  assert.equal(capped.stages.length, 10);
+});
+
+test("JSON export/import preserves schemaVersion 1 and regenerates fresh IDs", () => {
+  setupFoundryMock();
+  const profile = createDefaultProfile({ name: "Dragon Phase" });
+  profile.stages[0].visuals.tokenImg = "tokens/dragon-1.webp";
+  profile.stages[1].naming.mode = "prefix_suffix";
+  profile.stages[1].naming.prefix = "[Awakened] ";
+
+  const raw = exportProfileJson(profile);
+  const parsed = JSON.parse(raw);
+  assert.equal(parsed.schemaVersion, 1);
+
+  const imported = importProfileJson(raw);
+  assert.notEqual(imported.id, profile.id);
+  assert.equal(imported.name, "Dragon Phase");
+  assert.equal(imported.stages[0].visuals.tokenImg, "tokens/dragon-1.webp");
+  assert.equal(imported.stages[1].naming.prefix, "[Awakened] ");
+
+  assert.throws(() => importProfileJson("{bad json"));
+  assert.throws(() => importProfileJson(JSON.stringify({ schemaVersion: 99 })));
+});
+
+test("state-store routes runtime state to TokenDocument when unlinked and World Actor when linked, and clears cleanly with ForcedDeletion", async () => {
+  setupFoundryMock();
+  const actor = new MockActor({ id: "boss-1", name: "Boss" });
+  const unlinkedToken = new MockTokenDocument({ id: "tok-u", actorLink: false }, actor);
+  const linkedToken = new MockTokenDocument({ id: "tok-l", actorLink: true }, actor);
+
+  const profile = createDefaultProfile({ name: "Form A" });
+  await saveActorProfiles(actor, [profile]);
+  assert.equal(getActorProfiles(actor).length, 1);
+
+  await setRuntimeState(unlinkedToken, { activeStage: { profileId: profile.id, stageIndex: 1 }, baseState: { capturedAt: 1 } });
+  assert.equal(getRuntimeState(unlinkedToken)?.activeStage?.stageIndex, 1);
+  assert.equal(getRuntimeState(linkedToken), null);
+
+  await setRuntimeState(linkedToken, { activeStage: { profileId: profile.id, stageIndex: 2 }, baseState: { capturedAt: 2 } });
+  assert.equal(getRuntimeState(linkedToken)?.activeStage?.stageIndex, 2);
+  assert.equal(actor.getFlag("supa-token-transformation", "state")?.activeStage?.stageIndex, 2);
+
+  await clearRuntimeState(unlinkedToken);
+  assert.equal(getRuntimeState(unlinkedToken), null);
+  assert.equal(unlinkedToken.flags["supa-token-transformation"]?.state, undefined);
+});
+
+test("normalizeStage handles expandObject numeric-keyed managedEffects and mixed linkedEffectIds", () => {
+  setupFoundryMock();
+  const normalized = validateAndNormalizeProfile({
+    name: "FormData Shape",
+    stages: [
+      {
+        label: "S1",
+        bonuses: {
+          managedEffects: {
+            0: { key: "system.attributes.ac.bonus", mode: "2", value: "+3", priority: "" }
+          },
+          linkedEffectIds: [false, "eff-1", "eff-1"]
+        }
+      }
+    ]
+  });
+
+  assert.equal(normalized.stages[0].bonuses.managedEffects.length, 1);
+  assert.equal(normalized.stages[0].bonuses.managedEffects[0].mode, 2);
+  assert.deepEqual(normalized.stages[0].bonuses.linkedEffectIds, ["eff-1"]);
+});

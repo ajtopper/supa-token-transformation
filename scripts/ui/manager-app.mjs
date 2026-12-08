@@ -1,0 +1,778 @@
+import {
+  CAMERA_AUDIENCE,
+  CAMERA_POST_BEHAVIOR,
+  CHOREOGRAPHY_LAYERS,
+  MAX_STAGES,
+  MODULE_ID,
+  NAME_MODES,
+  RESOURCE_MODES,
+  SETTINGS,
+  THEMES
+} from "../constants.mjs";
+import { format, localize } from "../localization.mjs";
+import { getSetting } from "../settings.mjs";
+import { getFormDataExtendedClass } from "./template-helper.mjs";
+import {
+  cloneStageForAppend,
+  createDefaultProfile,
+  createDefaultStage,
+  exportProfileJson,
+  importProfileJson,
+  validateAndNormalizeProfile
+} from "../core/schema.mjs";
+import { getActorProfiles, getRuntimeState, saveActorProfiles } from "../core/state-store.mjs";
+import { inspectActorAttributeKeys, getSystemPresets } from "../core/schema-inspector.mjs";
+import { createChoreographyAdapter, isAnimatedImageCaveatPath } from "../core/choreography.mjs";
+import { activateStage, nextStage, previousStage, revertToBase } from "../core/transformer.mjs";
+import {
+  deleteLinkedMacros,
+  findLinkedMacros,
+  generateMacrosForProfile,
+  resolveTargetTokens,
+  syncMacrosForProfile
+} from "../core/macros.mjs";
+
+const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
+const HandlebarsApplicationMixin =
+  globalThis.foundry?.applications?.api?.HandlebarsApplicationMixin ?? ((Base) => Base);
+
+/**
+ * Main Scene Controls Manager & 1-Click Live Combat Window (Variant A).
+ */
+export class TransformationManagerApp extends HandlebarsApplicationMixin(ApplicationV2) {
+  static APP_ID = "supa-transformation-manager";
+
+  static DEFAULT_OPTIONS = {
+    id: TransformationManagerApp.APP_ID,
+    classes: [MODULE_ID, "standard-form", "themed"],
+    window: {
+      title: "SUPA_TRANSFORM.Manager.WindowTitle",
+      icon: "fa-solid fa-wand-magic-sparkles",
+      contentTag: "form",
+      resizable: true
+    },
+    position: {
+      width: 920,
+      height: 660
+    },
+    form: {
+      handler: TransformationManagerApp.#onSubmit,
+      submitOnChange: false,
+      closeOnSubmit: false
+    },
+    actions: {
+      setActorFilter: TransformationManagerApp.#onSetActorFilter,
+      selectActor: TransformationManagerApp.#onSelectActor,
+      selectProfile: TransformationManagerApp.#onSelectProfile,
+      newProfile: TransformationManagerApp.#onNewProfile,
+      renameProfile: TransformationManagerApp.#onRenameProfile,
+      deleteProfile: TransformationManagerApp.#onDeleteProfile,
+      copyProfile: TransformationManagerApp.#onCopyProfile,
+      exportJson: TransformationManagerApp.#onExportJson,
+      importJson: TransformationManagerApp.#onImportJson,
+      generateMacros: TransformationManagerApp.#onGenerateMacros,
+      openCompendium: TransformationManagerApp.#onOpenCompendium,
+      activateStage: TransformationManagerApp.#onActivateStage,
+      nextStage: TransformationManagerApp.#onNextStage,
+      previousStage: TransformationManagerApp.#onPreviousStage,
+      revertBase: TransformationManagerApp.#onRevertBase,
+      selectStage: TransformationManagerApp.#onSelectStage,
+      addStage: TransformationManagerApp.#onAddStage,
+      duplicateStage: TransformationManagerApp.#onDuplicateStage,
+      moveStageUp: TransformationManagerApp.#onMoveStageUp,
+      moveStageDown: TransformationManagerApp.#onMoveStageDown,
+      deleteStage: TransformationManagerApp.#onDeleteStage,
+      setEditorTab: TransformationManagerApp.#onSetEditorTab,
+      addEffectRule: TransformationManagerApp.#onAddEffectRule,
+      removeEffectRule: TransformationManagerApp.#onRemoveEffectRule,
+      applyPresetKey: TransformationManagerApp.#onApplyPresetKey,
+      browseFile: TransformationManagerApp.#onBrowseFile
+    }
+  };
+
+  static PARTS = {
+    shell: {
+      template: `modules/${MODULE_ID}/templates/manager-shell.hbs`,
+      templates: [
+        `modules/${MODULE_ID}/templates/manager-sidebar.hbs`,
+        `modules/${MODULE_ID}/templates/manager-combat-strip.hbs`,
+        `modules/${MODULE_ID}/templates/manager-stage-editor.hbs`
+      ],
+      scrollable: [".supa-actor-list", ".supa-editor-scroll"]
+    }
+  };
+
+  constructor(options = {}) {
+    super(options);
+    this._searchQuery = "";
+    this._actorFilter = "all"; // "all" | "withProfiles"
+    this._folderFilter = "";
+    this._typeFilter = "";
+    this._selectedActorId = options.actorId ?? null;
+    this._selectedTokenUuid = options.tokenUuid ?? null;
+    this._selectedProfileId = null;
+    this._editingStageIndex = 1;
+    this._activeTab = "visuals"; // "visuals" | "bonuses" | "choreography"
+    this._draftProfile = null;
+  }
+
+  /**
+   * Open or focus the singleton Manager window based on canvas token selection.
+   */
+  static openForContext() {
+    const controlled = globalThis.canvas?.tokens?.controlled?.[0];
+    const tokenDoc = controlled?.document ?? null;
+    const actor = tokenDoc ? (tokenDoc.baseActor ?? tokenDoc.actor) : null;
+    return TransformationManagerApp.openForActor(actor, tokenDoc?.uuid ?? null);
+  }
+
+  /**
+   * Open or focus the singleton Manager window pre-focused on a specific Actor.
+   * @param {object|null} actor
+   * @param {string|null} [tokenUuid]
+   */
+  static openForActor(actor = null, tokenUuid = null) {
+    const existing = globalThis.foundry?.applications?.instances?.get?.(TransformationManagerApp.APP_ID);
+    const app = existing ?? new TransformationManagerApp({
+      actorId: actor?.id ?? null,
+      tokenUuid
+    });
+    if (actor) {
+      app._selectedActorId = actor.id;
+      app._selectedTokenUuid = tokenUuid;
+      app._syncDraftFromActor(actor);
+    } else if (!app._selectedActorId) {
+      const first = (globalThis.game?.actors?.contents ?? [])[0];
+      if (first) {
+        app._selectedActorId = first.id;
+        app._syncDraftFromActor(first);
+      }
+    }
+    app.render({ force: true });
+    return app;
+  }
+
+  _syncDraftFromActor(actor, preferredProfileId = null) {
+    const profiles = getActorProfiles(actor);
+    const target = profiles.find((p) => p.id === (preferredProfileId ?? this._selectedProfileId)) ?? profiles[0] ?? null;
+    this._selectedProfileId = target?.id ?? null;
+    this._draftProfile = target ? validateAndNormalizeProfile(target) : null;
+    this._editingStageIndex = this._draftProfile?.stages?.[0]?.index ?? 1;
+  }
+
+  async _resolveLiveTokenDoc(actor) {
+    if (this._selectedTokenUuid && globalThis.fromUuid) {
+      const doc = await globalThis.fromUuid(this._selectedTokenUuid);
+      if (doc && (!actor || doc.actorId === actor.id)) return doc;
+    }
+    const controlled = (globalThis.canvas?.tokens?.controlled ?? [])
+      .map((t) => t.document ?? t)
+      .find((d) => !actor || d.actorId === actor.id);
+    if (controlled) return controlled;
+    const matches = await resolveTargetTokens({ actorUuid: actor?.uuid });
+    return matches[0] ?? null;
+  }
+
+  async _prepareContext() {
+    const themeName = getSetting(SETTINGS.THEME, THEMES.OBSIDIAN);
+    const allActors = globalThis.game?.actors?.contents ?? [];
+
+    const folders = [...new Set(allActors.map((a) => a.folder?.name).filter(Boolean))].sort();
+    const types = [...new Set(allActors.map((a) => a.type).filter(Boolean))].sort();
+
+    const filteredActors = allActors
+      .filter((a) => {
+        const profiles = getActorProfiles(a);
+        if (this._actorFilter === "withProfiles" && profiles.length === 0) return false;
+        if (this._folderFilter && a.folder?.name !== this._folderFilter) return false;
+        if (this._typeFilter && a.type !== this._typeFilter) return false;
+        if (this._searchQuery && !a.name.toLowerCase().includes(this._searchQuery.toLowerCase())) return false;
+        return true;
+      })
+      .map((a) => {
+        const profiles = getActorProfiles(a);
+        const state = getRuntimeState(a);
+        return {
+          id: a.id,
+          name: a.name,
+          img: a.img,
+          type: a.type,
+          folderName: a.folder?.name ?? "",
+          profileCountLabel: format("SUPA_TRANSFORM.Manager.ProfileCount", { count: profiles.length }),
+          hasProfiles: profiles.length > 0,
+          isSelected: a.id === this._selectedActorId,
+          activeBadge: state?.activeStage
+            ? format("SUPA_TRANSFORM.Manager.ActiveStageBadge", { index: state.activeStage.stageIndex })
+            : null
+        };
+      });
+
+    const selectedActor = allActors.find((a) => a.id === this._selectedActorId) ?? null;
+    if (selectedActor && !this._draftProfile) {
+      this._syncDraftFromActor(selectedActor);
+    }
+
+    const profiles = selectedActor ? getActorProfiles(selectedActor) : [];
+    const activeProfile = this._draftProfile;
+    const controlledToken = (globalThis.canvas?.tokens?.controlled ?? [])
+      .map((t) => t.document ?? t)
+      .find((d) => !selectedActor || d.actorId === selectedActor.id) ?? null;
+
+    const runtimeState = controlledToken
+      ? getRuntimeState(controlledToken)
+      : (selectedActor ? getRuntimeState(selectedActor) : null);
+    const activeStageRef = runtimeState?.activeStage ?? null;
+
+    const editingStage = activeProfile?.stages?.find((s) => s.index === this._editingStageIndex)
+      ?? activeProfile?.stages?.[0]
+      ?? null;
+
+    const systemPresets = getSystemPresets();
+    const inspectedKeys = selectedActor ? inspectActorAttributeKeys(selectedActor) : [];
+    const attributeKeys = [...new Set([...systemPresets.effectKeys, ...inspectedKeys])];
+
+    const actorEffects = (selectedActor?.effects ?? [])
+      .filter((e) => !e.getFlag?.(MODULE_ID, "managed"))
+      .map((e) => ({
+        id: e.id,
+        name: e.name,
+        checked: Boolean(editingStage?.bonuses?.linkedEffectIds?.includes(e.id))
+      }));
+
+    return {
+      themeName,
+      moduleId: MODULE_ID,
+      searchQuery: this._searchQuery,
+      actorFilter: this._actorFilter,
+      isFilterAll: this._actorFilter === "all",
+      isFilterWithProfiles: this._actorFilter === "withProfiles",
+      folderFilter: this._folderFilter,
+      typeFilter: this._typeFilter,
+      folders,
+      types,
+      actors: filteredActors,
+      selectedActor: selectedActor ? { id: selectedActor.id, name: selectedActor.name, img: selectedActor.img } : null,
+      controlledTokenName: controlledToken?.name ?? null,
+      profiles: profiles.map((p) => ({
+        id: p.id,
+        name: p.name,
+        isSelected: p.id === activeProfile?.id
+      })),
+      activeProfile,
+      isBaseActive: !activeStageRef,
+      combatStages: (activeProfile?.stages ?? []).map((s) => ({
+        index: s.index,
+        label: s.label,
+        isActive: activeStageRef?.profileId === activeProfile?.id && activeStageRef?.stageIndex === s.index,
+        isEditing: editingStage?.index === s.index
+      })),
+      canAddStage: Boolean(activeProfile && activeProfile.stages.length < MAX_STAGES),
+      canDeleteStage: Boolean(activeProfile && activeProfile.stages.length > 1),
+      editingStage,
+      activeTab: this._activeTab,
+      isTabVisuals: this._activeTab === "visuals",
+      isTabBonuses: this._activeTab === "bonuses",
+      isTabChoreography: this._activeTab === "choreography",
+      nameModes: [
+        { value: NAME_MODES.KEEP, label: localize("SUPA_TRANSFORM.Stage.NameModeKeep") },
+        { value: NAME_MODES.REPLACE, label: localize("SUPA_TRANSFORM.Stage.NameModeReplace") },
+        { value: NAME_MODES.PREFIX_SUFFIX, label: localize("SUPA_TRANSFORM.Stage.NameModePrefixSuffix") }
+      ],
+      showFullNameInput: editingStage?.naming?.mode === NAME_MODES.REPLACE,
+      showPrefixSuffixInputs: editingStage?.naming?.mode === NAME_MODES.PREFIX_SUFFIX,
+      changeModes: [
+        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.ADD ?? 2, label: "ADD" },
+        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.OVERRIDE ?? 5, label: "OVERRIDE" },
+        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.MULTIPLY ?? 1, label: "MULTIPLY" },
+        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.UPGRADE ?? 4, label: "UPGRADE" },
+        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.DOWNGRADE ?? 3, label: "DOWNGRADE" },
+        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.SUBTRACT ?? 6, label: "SUBTRACT" }
+      ],
+      attributeKeys,
+      presetEffectKeys: systemPresets.effectKeys,
+      presetResourceValuePath: systemPresets.resourceValuePath,
+      presetResourceMaxPath: systemPresets.resourceMaxPath,
+      actorEffects,
+      resourceModes: [
+        { value: RESOURCE_MODES.REFILL_MAX, label: localize("SUPA_TRANSFORM.Bonuses.ResourceModeRefill") },
+        { value: RESOURCE_MODES.ADD_DELTA, label: localize("SUPA_TRANSFORM.Bonuses.ResourceModeDelta") }
+      ],
+      layerOptions: [
+        { value: CHOREOGRAPHY_LAYERS.ABOVE, label: localize("SUPA_TRANSFORM.Choreography.LayerAbove") },
+        { value: CHOREOGRAPHY_LAYERS.BELOW, label: localize("SUPA_TRANSFORM.Choreography.LayerBelow") }
+      ],
+      audienceOptions: [
+        { value: CAMERA_AUDIENCE.ALL, label: localize("SUPA_TRANSFORM.Choreography.AudienceAll") },
+        { value: CAMERA_AUDIENCE.PLAYERS_ONLY, label: localize("SUPA_TRANSFORM.Choreography.AudiencePlayersOnly") }
+      ],
+      postBehaviorOptions: [
+        { value: CAMERA_POST_BEHAVIOR.STAY, label: localize("SUPA_TRANSFORM.Choreography.PostStay") },
+        { value: CAMERA_POST_BEHAVIOR.RETURN, label: localize("SUPA_TRANSFORM.Choreography.PostReturn") }
+      ],
+      showGifWebpHint:
+        isAnimatedImageCaveatPath(editingStage?.choreography?.burst?.file)
+        || isAnimatedImageCaveatPath(editingStage?.choreography?.aura?.file)
+    };
+  }
+
+  _onRender() {
+    const root = this.element;
+    if (!root?.querySelector) return;
+
+    const searchInput = root.querySelector('[data-filter="search"]');
+    searchInput?.addEventListener("input", (ev) => {
+      this._searchQuery = ev.target.value;
+      this.render();
+    });
+
+    root.querySelector('[data-filter="folder"]')?.addEventListener("change", (ev) => {
+      this._folderFilter = ev.target.value;
+      this.render();
+    });
+
+    root.querySelector('[data-filter="type"]')?.addEventListener("change", (ev) => {
+      this._typeFilter = ev.target.value;
+      this.render();
+    });
+
+    // Keep draft synchronized with inline field edits before saving or switching tabs
+    root.querySelectorAll("[data-stage-field]").forEach((el) => {
+      el.addEventListener("change", () => this._captureFormIntoDraft());
+    });
+  }
+
+  _captureFormIntoDraft() {
+    if (!this._draftProfile || !this.element) return;
+    const form = this.element.querySelector("form") ?? this.element;
+    const FormDataExtendedClass = getFormDataExtendedClass();
+    if (!FormDataExtendedClass || !form) return;
+
+    const data = new FormDataExtendedClass(form).object ?? {};
+    const expanded = globalThis.foundry?.utils?.expandObject?.(data) ?? data;
+    const st = this._draftProfile.stages.find((s) => s.index === this._editingStageIndex);
+    if (!st || !expanded.stage) return;
+
+    const merged = globalThis.foundry?.utils?.mergeObject?.(st, expanded.stage, { inplace: false }) ?? {
+      ...st,
+      ...expanded.stage
+    };
+    if (this._activeTab === "bonuses" && expanded.stage.bonuses && expanded.stage.bonuses.linkedEffectIds === undefined) {
+      merged.bonuses.linkedEffectIds = [];
+    }
+    const idx = this._draftProfile.stages.findIndex((s) => s.index === this._editingStageIndex);
+    if (idx >= 0) {
+      this._draftProfile.stages[idx] = validateAndNormalizeProfile({
+        ...this._draftProfile,
+        stages: [merged]
+      }).stages[0];
+      this._draftProfile.stages[idx].index = this._editingStageIndex;
+    }
+  }
+
+  static async #onSubmit(event, form, formData) {
+    event?.preventDefault?.();
+    this._captureFormIntoDraft();
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    if (!actor || !this._draftProfile) return;
+
+    const existing = getActorProfiles(actor);
+    const normalized = validateAndNormalizeProfile(this._draftProfile);
+    const idx = existing.findIndex((p) => p.id === normalized.id);
+    if (idx >= 0) existing[idx] = normalized;
+    else existing.push(normalized);
+
+    await saveActorProfiles(actor, existing);
+    this._draftProfile = normalized;
+
+    if (getSetting(SETTINGS.AUTO_GENERATE_MACROS, false)) {
+      const linked = findLinkedMacros({ actorUuid: actor.uuid, profileId: normalized.id });
+      if (linked.length === 0) await generateMacrosForProfile({ actor, profile: normalized, mode: "per_stage" });
+      else await syncMacrosForProfile({ actor, profile: normalized });
+    } else {
+      await syncMacrosForProfile({ actor, profile: normalized });
+    }
+
+    globalThis.ui?.notifications?.info?.(
+      format("SUPA_TRANSFORM.Notifications.ProfileSaved", { name: normalized.name })
+    );
+    this.render();
+  }
+
+  static #onSetActorFilter(_ev, target) {
+    this._actorFilter = target.dataset.value || "all";
+    this.render();
+  }
+
+  static #onSelectActor(_ev, target) {
+    const actor = globalThis.game?.actors?.get?.(target.dataset.actorId);
+    if (!actor) return;
+    this._selectedActorId = actor.id;
+    this._selectedTokenUuid = null;
+    this._syncDraftFromActor(actor);
+    this.render();
+  }
+
+  static #onSelectProfile(_ev, target) {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    if (!actor) return;
+    this._syncDraftFromActor(actor, target.dataset.profileId);
+    this.render();
+  }
+
+  static async #onNewProfile() {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    if (!actor) return;
+    const profiles = getActorProfiles(actor);
+    const created = createDefaultProfile({
+      name: `${localize("SUPA_TRANSFORM.Manager.NewProfile")} ${profiles.length + 1}`
+    });
+    profiles.push(created);
+    await saveActorProfiles(actor, profiles);
+    this._syncDraftFromActor(actor, created.id);
+    this.render();
+  }
+
+  static async #onRenameProfile() {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+    if (!actor || !this._draftProfile || !DialogV2?.wait) return;
+
+    let nextName = this._draftProfile.name;
+    const result = await DialogV2.wait({
+      window: { title: localize("SUPA_TRANSFORM.Manager.RenameProfile") },
+      classes: [MODULE_ID],
+      content: `<div class="p-2"><input type="text" name="profileName" class="input input-bordered w-full" value="${this._draftProfile.name}" /></div>`,
+      buttons: [
+        {
+          action: "save",
+          label: localize("SUPA_TRANSFORM.Dialogs.Confirm"),
+          default: true,
+          callback: (_e, button) => button.form?.querySelector('[name="profileName"]')?.value
+        },
+        { action: "cancel", label: localize("SUPA_TRANSFORM.Dialogs.Cancel") }
+      ],
+      rejectClose: false
+    });
+    if (typeof result === "string" && result.trim()) {
+      nextName = result.trim();
+      this._draftProfile.name = nextName;
+      const profiles = getActorProfiles(actor).map((p) => (p.id === this._draftProfile.id ? { ...p, name: nextName } : p));
+      await saveActorProfiles(actor, profiles);
+      await syncMacrosForProfile({ actor, profile: this._draftProfile });
+      this.render();
+    }
+  }
+
+  static async #onDeleteProfile() {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    if (!actor || !this._draftProfile) return;
+    const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+
+    const confirmed = DialogV2?.confirm
+      ? await DialogV2.confirm({
+          window: { title: localize("SUPA_TRANSFORM.Dialogs.DeleteProfileTitle") },
+          classes: [MODULE_ID],
+          content: `<p class="p-2 text-sm">${format("SUPA_TRANSFORM.Dialogs.DeleteProfileContent", { name: this._draftProfile.name })}</p>`,
+          yes: { label: localize("SUPA_TRANSFORM.Dialogs.Confirm"), default: true },
+          no: { label: localize("SUPA_TRANSFORM.Dialogs.Cancel") },
+          rejectClose: false
+        })
+      : true;
+    if (!confirmed) return;
+
+    const deletedId = this._draftProfile.id;
+    const remaining = getActorProfiles(actor).filter((p) => p.id !== deletedId);
+    await saveActorProfiles(actor, remaining);
+
+    const linked = findLinkedMacros({ actorUuid: actor.uuid, profileId: deletedId });
+    if (linked.length > 0 && DialogV2?.confirm) {
+      const delMacros = await DialogV2.confirm({
+        window: { title: localize("SUPA_TRANSFORM.Macros.CleanupTitle") },
+        classes: [MODULE_ID],
+        content: `<p class="p-2 text-sm">${format("SUPA_TRANSFORM.Macros.CleanupContent", { count: linked.length, target: this._draftProfile.name })}</p>`,
+        yes: { label: localize("SUPA_TRANSFORM.Macros.CleanupConfirm"), default: true },
+        no: { label: localize("SUPA_TRANSFORM.Macros.CleanupKeep") },
+        rejectClose: false
+      });
+      if (delMacros) await deleteLinkedMacros({ actorUuid: actor.uuid, profileId: deletedId });
+    }
+
+    this._syncDraftFromActor(actor);
+    this.render();
+  }
+
+  static async #onCopyProfile() {
+    if (!this._draftProfile) return;
+    const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+    const actors = (globalThis.game?.actors?.contents ?? []).filter((a) => a.id !== this._selectedActorId);
+    if (!DialogV2?.wait || actors.length === 0) return;
+
+    const optionsHtml = actors.map((a) => `<option value="${a.id}">${a.name}</option>`).join("");
+    const targetActorId = await DialogV2.wait({
+      window: { title: localize("SUPA_TRANSFORM.Dialogs.CopyProfileTitle") },
+      classes: [MODULE_ID],
+      content: `<div class="p-2"><label class="text-xs font-semibold">${localize("SUPA_TRANSFORM.Dialogs.CopyProfileTarget")}</label><select name="targetActorId" class="select select-bordered w-full mt-1">${optionsHtml}</select></div>`,
+      buttons: [
+        {
+          action: "copy",
+          label: localize("SUPA_TRANSFORM.Dialogs.Confirm"),
+          default: true,
+          callback: (_e, btn) => btn.form?.querySelector('[name="targetActorId"]')?.value
+        },
+        { action: "cancel", label: localize("SUPA_TRANSFORM.Dialogs.Cancel") }
+      ],
+      rejectClose: false
+    });
+
+    const targetActor = globalThis.game?.actors?.get?.(targetActorId);
+    if (!targetActor) return;
+    const imported = importProfileJson(exportProfileJson(this._draftProfile));
+    const list = getActorProfiles(targetActor);
+    list.push(imported);
+    await saveActorProfiles(targetActor, list);
+    globalThis.ui?.notifications?.info?.(
+      format("SUPA_TRANSFORM.Notifications.ProfileCopied", { name: imported.name, actor: targetActor.name })
+    );
+  }
+
+  static async #onExportJson() {
+    if (!this._draftProfile) return;
+    this._captureFormIntoDraft();
+    const json = exportProfileJson(this._draftProfile);
+    if (globalThis.navigator?.clipboard?.writeText) {
+      await globalThis.navigator.clipboard.writeText(json);
+      globalThis.ui?.notifications?.info?.(localize("SUPA_TRANSFORM.Notifications.ExportCopied"));
+      return;
+    }
+    const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+    await DialogV2?.wait?.({
+      window: { title: localize("SUPA_TRANSFORM.Manager.ExportJson") },
+      classes: [MODULE_ID],
+      content: `<textarea class="textarea textarea-bordered w-full h-56 font-mono text-xs" readonly>${json}</textarea>`,
+      buttons: [{ action: "ok", label: localize("SUPA_TRANSFORM.Dialogs.Confirm"), default: true }]
+    });
+  }
+
+  static async #onImportJson() {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+    if (!actor || !DialogV2?.wait) return;
+
+    const raw = await DialogV2.wait({
+      window: { title: localize("SUPA_TRANSFORM.Dialogs.ImportJsonTitle") },
+      classes: [MODULE_ID],
+      content: `<div class="p-2"><textarea name="jsonInput" class="textarea textarea-bordered w-full h-48 font-mono text-xs" placeholder="${localize("SUPA_TRANSFORM.Dialogs.ImportJsonPlaceholder")}"></textarea></div>`,
+      buttons: [
+        {
+          action: "import",
+          label: localize("SUPA_TRANSFORM.Dialogs.Confirm"),
+          default: true,
+          callback: (_e, btn) => btn.form?.querySelector('[name="jsonInput"]')?.value
+        },
+        { action: "cancel", label: localize("SUPA_TRANSFORM.Dialogs.Cancel") }
+      ],
+      rejectClose: false
+    });
+    if (typeof raw !== "string" || !raw.trim()) return;
+
+    try {
+      const imported = importProfileJson(raw);
+      const list = getActorProfiles(actor);
+      list.push(imported);
+      await saveActorProfiles(actor, list);
+      this._syncDraftFromActor(actor, imported.id);
+      globalThis.ui?.notifications?.info?.(
+        format("SUPA_TRANSFORM.Notifications.ProfileImported", { name: imported.name })
+      );
+      this.render();
+    } catch {
+      globalThis.ui?.notifications?.error?.(localize("SUPA_TRANSFORM.Notifications.InvalidJson"));
+    }
+  }
+
+  static async #onGenerateMacros() {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+    if (!actor || !this._draftProfile || !DialogV2?.wait) return;
+
+    const mode = await DialogV2.wait({
+      window: { title: localize("SUPA_TRANSFORM.Macros.ModePromptTitle") },
+      classes: [MODULE_ID],
+      content: `<p class="p-2 text-sm">${format("SUPA_TRANSFORM.Macros.ModePromptContent", { profile: this._draftProfile.name })}</p>`,
+      buttons: [
+        { action: "single", label: localize("SUPA_TRANSFORM.Macros.GenerateSingle"), callback: () => "single" },
+        {
+          action: "per_stage",
+          label: format("SUPA_TRANSFORM.Macros.GeneratePerStage", { count: this._draftProfile.stages.length }),
+          default: true,
+          callback: () => "per_stage"
+        }
+      ],
+      rejectClose: false
+    });
+    if (!mode) return;
+    await generateMacrosForProfile({ actor, profile: this._draftProfile, mode });
+  }
+
+  static #onOpenCompendium() {
+    const pack = globalThis.game?.packs?.get?.(`${MODULE_ID}.transformation-macros`);
+    if (!pack) {
+      globalThis.ui?.notifications?.warn?.(localize("SUPA_TRANSFORM.Notifications.CompendiumMissing"));
+      return;
+    }
+    pack.render?.(true);
+  }
+
+  static async #onActivateStage(_ev, target) {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    const tokenDoc = await this._resolveLiveTokenDoc(actor);
+    if (!tokenDoc || !this._draftProfile) return;
+    await activateStage({
+      tokenDoc,
+      profileId: this._draftProfile.id,
+      stageIndex: Number(target.dataset.stageIndex),
+      choreographyAdapter: createChoreographyAdapter()
+    });
+    this.render();
+  }
+
+  static async #onNextStage() {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    const tokenDoc = await this._resolveLiveTokenDoc(actor);
+    if (!tokenDoc) return;
+    await nextStage({ tokenDoc, profileId: this._draftProfile?.id, choreographyAdapter: createChoreographyAdapter() });
+    this.render();
+  }
+
+  static async #onPreviousStage() {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    const tokenDoc = await this._resolveLiveTokenDoc(actor);
+    if (!tokenDoc) return;
+    await previousStage({ tokenDoc, profileId: this._draftProfile?.id, choreographyAdapter: createChoreographyAdapter() });
+    this.render();
+  }
+
+  static async #onRevertBase() {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    const tokenDoc = await this._resolveLiveTokenDoc(actor);
+    if (!tokenDoc) return;
+    await revertToBase({ tokenDoc, choreographyAdapter: createChoreographyAdapter() });
+    this.render();
+  }
+
+  static #onSelectStage(_ev, target) {
+    this._captureFormIntoDraft();
+    this._editingStageIndex = Number(target.dataset.stageIndex) || 1;
+    this.render();
+  }
+
+  static #onAddStage() {
+    if (!this._draftProfile || this._draftProfile.stages.length >= MAX_STAGES) return;
+    this._captureFormIntoDraft();
+    const nextIdx = this._draftProfile.stages.length + 1;
+    this._draftProfile.stages.push(createDefaultStage(nextIdx));
+    this._editingStageIndex = nextIdx;
+    this.render();
+  }
+
+  static #onDuplicateStage() {
+    if (!this._draftProfile || this._draftProfile.stages.length >= MAX_STAGES) return;
+    this._captureFormIntoDraft();
+    const src = this._draftProfile.stages.find((s) => s.index === this._editingStageIndex);
+    if (!src) return;
+    const nextIdx = this._draftProfile.stages.length + 1;
+    this._draftProfile.stages.push(cloneStageForAppend(src, nextIdx));
+    this._editingStageIndex = nextIdx;
+    this.render();
+  }
+
+  static #onMoveStageUp() {
+    if (!this._draftProfile || this._editingStageIndex <= 1) return;
+    this._captureFormIntoDraft();
+    const i = this._editingStageIndex - 1;
+    const stages = this._draftProfile.stages;
+    [stages[i - 1], stages[i]] = [stages[i], stages[i - 1]];
+    stages.forEach((s, idx) => { s.index = idx + 1; });
+    this._editingStageIndex = i;
+    this.render();
+  }
+
+  static #onMoveStageDown() {
+    if (!this._draftProfile || this._editingStageIndex >= this._draftProfile.stages.length) return;
+    this._captureFormIntoDraft();
+    const i = this._editingStageIndex - 1;
+    const stages = this._draftProfile.stages;
+    [stages[i], stages[i + 1]] = [stages[i + 1], stages[i]];
+    stages.forEach((s, idx) => { s.index = idx + 1; });
+    this._editingStageIndex = i + 2;
+    this.render();
+  }
+
+  static #onDeleteStage() {
+    if (!this._draftProfile || this._draftProfile.stages.length <= 1) return;
+    this._captureFormIntoDraft();
+    this._draftProfile.stages = this._draftProfile.stages
+      .filter((s) => s.index !== this._editingStageIndex)
+      .map((s, idx) => ({ ...s, index: idx + 1 }));
+    this._editingStageIndex = Math.min(this._editingStageIndex, this._draftProfile.stages.length);
+    this.render();
+  }
+
+  static #onSetEditorTab(_ev, target) {
+    this._captureFormIntoDraft();
+    this._activeTab = target.dataset.tab || "visuals";
+    this.render();
+  }
+
+  static #onAddEffectRule() {
+    this._captureFormIntoDraft();
+    const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
+    if (!st) return;
+    st.bonuses.managedEffects.push({
+      key: getSystemPresets().effectKeys[0] ?? "",
+      mode: globalThis.CONST?.ACTIVE_EFFECT_MODES?.ADD ?? 2,
+      value: "0",
+      priority: null
+    });
+    this.render();
+  }
+
+  static #onRemoveEffectRule(_ev, target) {
+    this._captureFormIntoDraft();
+    const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
+    const idx = Number(target.dataset.ruleIndex);
+    if (!st || !Number.isInteger(idx)) return;
+    st.bonuses.managedEffects.splice(idx, 1);
+    this.render();
+  }
+
+  static #onApplyPresetKey(_ev, target) {
+    this._captureFormIntoDraft();
+    const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
+    if (!st || !target.dataset.presetKey) return;
+    st.bonuses.managedEffects.push({
+      key: target.dataset.presetKey,
+      mode: globalThis.CONST?.ACTIVE_EFFECT_MODES?.ADD ?? 2,
+      value: "+2",
+      priority: null
+    });
+    this.render();
+  }
+
+  static #onBrowseFile(_ev, target) {
+    const inputName = target.dataset.targetInput;
+    const inputEl = this.element?.querySelector?.(`[name="${inputName}"]`);
+    const FilePickerClass = globalThis.foundry?.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+    if (!FilePickerClass || !inputEl) return;
+
+    const fp = new FilePickerClass({
+      type: target.dataset.fileType || "imagevideo",
+      current: inputEl.value || "",
+      callback: (path) => {
+        inputEl.value = path;
+        inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+    fp.render(true);
+  }
+}

@@ -1,0 +1,37 @@
+<div class="{{moduleId}} contents" data-theme="{{themeName}}">
+  <button
+    type="button"
+    class="w-full h-full flex items-center justify-center {{#if hasActiveStage}}text-warning{{/if}}"
+    data-action="toggle-hud-popover"
+  >
+    <i class="fa-solid fa-wand-magic-sparkles"></i>
+  </button>
+
+  <div class="supa-token-hud-popover hidden rounded-lg border border-primary/50 bg-base-100 text-base-content p-2 shadow-xl flex flex-col gap-1.5">
+    <div class="flex items-center justify-between border-b border-base-300 pb-1">
+      <span class="text-xs font-bold">{{localize "SUPA_TRANSFORM.HUD.ToggleTitle"}}</span>
+      <button type="button" class="btn btn-xs {{#unless hasActiveStage}}btn-primary{{else}}btn-outline{{/unless}}" data-action="hud-revert-base">
+        {{localize "SUPA_TRANSFORM.HUD.BaseState"}}
+      </button>
+    </div>
+    {{#each profiles}}
+      <div class="flex flex-col gap-1">
+        <div class="text-[11px] font-semibold opacity-75 truncate">{{name}}</div>
+        <div class="flex flex-wrap gap-1">
+          {{#each stages}}
+            <button
+              type="button"
+              class="btn btn-xs {{#if isActive}}btn-primary{{else}}btn-outline{{/if}}"
+              data-action="hud-activate-stage"
+              data-profile-id="{{../id}}"
+              data-stage-index="{{index}}"
+              data-tooltip="{{label}}"
+            >
+              {{index}}
+            </button>
+          {{/each}}
+        </div>
+      </div>
+    {{/each}}
+  </div>
+</div>

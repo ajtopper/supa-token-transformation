@@ -1,0 +1,9 @@
+{
+  "_id": "SupaMacroNextStg1",
+  "_key": "!macros!SupaMacroNextStg1",
+  "name": "Supa Transform: Next Stage (Selected Token)",
+  "type": "script",
+  "scope": "global",
+  "img": "icons/svg/upgrade.svg",
+  "command": "await game.modules.get(\"supa-token-transformation\")?.api?.nextStage();"
+}

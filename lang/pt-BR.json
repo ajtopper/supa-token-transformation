@@ -1,0 +1,213 @@
+{
+  "SUPA_TRANSFORM": {
+    "Controls": {
+      "OpenManager": "Supa Token Transformation"
+    },
+    "ActorSheet": {
+      "OpenManager": "Transformações"
+    },
+    "HUD": {
+      "ToggleTitle": "Transformações do Token",
+      "BaseState": "Estado Base",
+      "StageShort": "E{index}",
+      "NoProfiles": "Nenhum Perfil de Transformação configurado."
+    },
+    "Settings": {
+      "EnableTokenHud": {
+        "Name": "Ativar Disparo Rápido no Token HUD",
+        "Hint": "Exibe um botão de transformação em 1 clique no Token HUD para tokens cujo Actor possua Perfis de Transformação."
+      },
+      "EnableActorSheetButton": {
+        "Name": "Ativar Botão no Cabeçalho da Ficha",
+        "Hint": "Exibe um atalho Transformações no cabeçalho das fichas de Actor visualizadas pelo GM."
+      },
+      "AutoGenerateMacros": {
+        "Name": "Auto-Gerar Macros do Mundo",
+        "Hint": "Cria e sincroniza automaticamente Macros do Mundo em uma pasta dedicada ao salvar Perfis de Transformação."
+      },
+      "DefaultStageCount": {
+        "Name": "Quantidade Padrão de Stages",
+        "Hint": "Número de Stages criados automaticamente ao adicionar um novo Perfil de Transformação (1 a 10)."
+      },
+      "DefaultCameraDuration": {
+        "Name": "Duração Padrão do Zoom de Câmera (ms)",
+        "Hint": "Duração padrão em milissegundos para a coreografia opcional de zoom/pan de câmera."
+      },
+      "DefaultCameraScale": {
+        "Name": "Zoom Alvo Padrão da Câmera",
+        "Hint": "Escala alvo padrão do canvas usada quando a coreografia de câmera está ativa em um Stage."
+      },
+      "Theme": {
+        "Name": "Tema da Interface",
+        "Hint": "Tema visual usado nas janelas do Supa Token Transformation.",
+        "Obsidian": "Obsidiana Escuro",
+        "Parchment": "Pergaminho Arcano"
+      },
+      "DisableCameraChoreography": {
+        "Name": "Desativar Zoom de Câmera na Transformação",
+        "Hint": "Desativa movimentos automáticos de câmera disparados por transformações de token neste cliente."
+      },
+      "SfxVolumeMultiplier": {
+        "Name": "Multiplicador de Volume de SFX",
+        "Hint": "Multiplicador de volume local (0.0 a 1.0) aplicado aos efeitos sonoros de transformação."
+      }
+    },
+    "Manager": {
+      "WindowTitle": "Supa Token Transformation",
+      "SearchActorsPlaceholder": "Buscar Actors do Mundo...",
+      "FilterAll": "Todos",
+      "FilterWithProfiles": "Com Perfis",
+      "FilterAllFolders": "Todas as Pastas",
+      "FilterAllTypes": "Todos os Tipos",
+      "ProfileCount": "{count} perfil(is)",
+      "ActiveStageBadge": "Stage {index}",
+      "SelectActorPrompt": "Selecione um Actor na lista para configurar ou disparar transformações.",
+      "ControlledTokenBadge": "Token Alvo: {name}",
+      "NoControlledTokenHint": "Nenhum token selecionado no canvas; disparos rápidos resolverão automaticamente se houver apenas 1 token correspondente ou linkado na cena.",
+      "NewProfile": "Novo Perfil",
+      "RenameProfile": "Renomear Perfil",
+      "DeleteProfile": "Excluir Perfil",
+      "CopyProfile": "Copiar para Actor",
+      "ExportJson": "Exportar JSON",
+      "ImportJson": "Importar JSON",
+      "GenerateMacros": "Gerar Macros",
+      "OpenCompendium": "Compêndio de Macros",
+      "NoProfilesEmpty": "Este Actor ainda não possui Perfis de Transformação. Crie um para inicializar os Stages.",
+      "BaseButton": "Base",
+      "NextStageButton": "Próximo",
+      "PreviousStageButton": "Anterior",
+      "AddStage": "Adicionar Stage",
+      "DuplicateStage": "Duplicar Stage",
+      "MoveStageUp": "Mover Stage Acima",
+      "MoveStageDown": "Mover Stage Abaixo",
+      "DeleteStage": "Excluir Stage",
+      "SaveChanges": "Salvar Perfil",
+      "TabVisuals": "1. Visual & Nome",
+      "TabBonuses": "2. Bônus na Ficha",
+      "TabChoreography": "3. Animação, Som & Câmera"
+    },
+    "Stage": {
+      "Label": "Nome do Stage",
+      "TokenImage": "Imagem do Token (texture.src)",
+      "ActorAvatar": "Avatar do Actor (img)",
+      "PickFile": "Selecionar Arquivo",
+      "DimensionsGroup": "Tamanho no Grid & Escala (Opcional)",
+      "Width": "Largura",
+      "Height": "Altura",
+      "ScaleX": "Escala X",
+      "ScaleY": "Escala Y",
+      "DynamicRingGroup": "Dynamic Token Ring (Opcional)",
+      "RingOverride": "Sobrescrever Dynamic Ring",
+      "RingEnabled": "Ativar Anel",
+      "RingColor": "Cor do Anel",
+      "RingBackground": "Cor de Fundo",
+      "RingSubjectTexture": "Textura do Sujeito",
+      "RingSubjectScale": "Escala do Sujeito",
+      "NamingGroup": "Regras de Nome",
+      "NameMode": "Modo de Nome",
+      "NameModeKeep": "Manter Base State",
+      "NameModeReplace": "Substituir Nome Completo",
+      "NameModePrefixSuffix": "Prefixo / Sufixo",
+      "FullName": "Nome Completo",
+      "Prefix": "Prefixo",
+      "Suffix": "Sufixo",
+      "RenameActor": "Também renomear Actor",
+      "BlankInheritsHint": "Campos visuais em branco preservam o Base State capturado."
+    },
+    "Bonuses": {
+      "ManagedEffectsTitle": "Active Effects Gerenciados (system.changes)",
+      "AddRule": "Adicionar Regra",
+      "RemoveRule": "Remover Regra",
+      "AttributeKey": "Chave do Atributo",
+      "ChangeMode": "Modo",
+      "Value": "Valor",
+      "Priority": "Prioridade",
+      "PresetHint": "Presets Rápidos do Sistema",
+      "LinkedEffectsTitle": "Alternar Active Effects Existentes do Actor",
+      "NoActorEffects": "Este Actor não possui Active Effects pré-existentes para alternar.",
+      "ResourceActionTitle": "Ação Pontual de Recurso / HP na Transição",
+      "EnableResourceAction": "Aplicar ajuste de recurso ao entrar no Stage",
+      "ResourceValuePath": "Path do Valor",
+      "ResourceMaxPath": "Path do Máximo (opcional)",
+      "ResourceMode": "Modo da Ação",
+      "ResourceModeRefill": "Restaurar para o Máximo",
+      "ResourceModeDelta": "Somar Delta Numérico",
+      "ResourceDelta": "Delta",
+      "MacroHookTitle": "Gancho Opcional de Macro ao Entrar",
+      "MacroHookPlaceholder": "UUID da Macro (ex: Macro.xyz...)"
+    },
+    "Choreography": {
+      "BurstTitle": "Animação de Burst na Transição",
+      "EnableBurst": "Ativar animação de burst",
+      "AuraTitle": "Aura Persistente do Stage",
+      "EnableAura": "Ativar aura persistente em loop",
+      "MediaFile": "Arquivo de Mídia (.webm recomendado)",
+      "Layer": "Camada do Canvas",
+      "LayerAbove": "Acima dos Tokens",
+      "LayerBelow": "Abaixo dos Tokens",
+      "AboveLighting": "Renderizar Acima da Iluminação",
+      "Scale": "Multiplicador de Escala",
+      "SwapDelayMs": "Atraso da Troca Visual (ms)",
+      "GifWebpHint": "O PIXI do Foundry renderiza .gif/.webp animados apenas no frame 0 sem módulos extras de animação; .webm (VP8 com alpha) é recomendado.",
+      "AudioTitle": "Reprodução de Áudio",
+      "SfxFile": "SFX de Transição",
+      "SfxVolume": "Volume do SFX",
+      "SfxDelayMs": "Atraso do SFX (ms)",
+      "AmbientFile": "Áudio Ambiente em Loop no Stage",
+      "AmbientVolume": "Volume Ambiente",
+      "CameraTitle": "Coreografia Opcional de Zoom de Câmera",
+      "EnableCamera": "Animar câmera até o token transformado",
+      "CameraDurationMs": "Duração do Zoom (ms)",
+      "CameraScale": "Zoom Alvo (Escala)",
+      "CameraAudience": "Clientes Alvo",
+      "AudienceAll": "GM + Jogadores",
+      "AudiencePlayersOnly": "Apenas Jogadores",
+      "CameraPostBehavior": "Após o Zoom",
+      "PostStay": "Manter Focado no Token",
+      "PostReturn": "Voltar à Posição Anterior",
+      "ReturnDelayMs": "Pausa Antes de Voltar (ms)"
+    },
+    "Macros": {
+      "FolderName": "Supa Token Transformations",
+      "ModePromptTitle": "Gerar Macros de Transformação",
+      "ModePromptContent": "Escolha como gerar as Macros do Mundo para {profile}:",
+      "GenerateSingle": "1 Macro Inteligente do Perfil (Ciclar / Seletor)",
+      "GeneratePerStage": "Macros por Stage (Stages 1..{count} + Reverter)",
+      "CleanupTitle": "Limpar Macros Vinculadas?",
+      "CleanupContent": "Encontrada(s) {count} Macro(s) do Mundo vinculada(s) a este {target}. Deseja excluí-las também?",
+      "CleanupConfirm": "Excluir Macros",
+      "CleanupKeep": "Manter Macros",
+      "StagePickerTitle": "Selecionar Stage — {name}",
+      "SingleMacroSuffix": "Ciclar / Seletor",
+      "RevertSuffix": "Reverter Base State"
+    },
+    "Dialogs": {
+      "DeleteProfileTitle": "Excluir Perfil de Transformação?",
+      "DeleteProfileContent": "Excluir o perfil \"{name}\"? Esta ação não pode ser desfeita.",
+      "CopyProfileTitle": "Copiar Perfil para Outro Actor",
+      "CopyProfileTarget": "Actor Destino",
+      "ImportJsonTitle": "Importar Perfil de Transformação (JSON)",
+      "ImportJsonPlaceholder": "Cole aqui o JSON exportado do Perfil de Transformação...",
+      "Confirm": "Confirmar",
+      "Cancel": "Cancelar"
+    },
+    "Notifications": {
+      "ProfileSaved": "Perfil de Transformação \"{name}\" salvo.",
+      "ProfileCopied": "Perfil \"{name}\" copiado para {actor}.",
+      "ProfileImported": "Perfil de Transformação \"{name}\" importado.",
+      "ExportCopied": "JSON do perfil copiado para a área de transferência.",
+      "InvalidJson": "JSON de Perfil de Transformação inválido.",
+      "StageActivated": "{token} transformado para o Stage {index}: {label}.",
+      "RevertedToBase": "{token} revertido para o Base State.",
+      "NoTargetToken": "Selecione pelo menos um Token na Cena ativa (ou garanta um único token correspondente).",
+      "AmbiguousTokens": "Múltiplos tokens não-linkados encontrados para {actor}. Selecione o(s) token(s) alvo no canvas.",
+      "MissingProfileOrStage": "Perfil de Transformação ou Stage não existe mais.",
+      "MediaWarning": "Transformação aplicada, mas um efeito de mídia não pôde ser reproduzido: {detail}",
+      "DependenciesMissing": "Sequencer ou socketlib está inativo. Efeitos visuais ou câmera remota degradarão graciosamente.",
+      "MacrosGenerated": "Gerada(s) {count} Macro(s) na pasta \"{folder}\".",
+      "CompendiumMissing": "Compêndio de Macros não encontrado.",
+      "GmOnly": "Apenas o GM pode acionar transformações de token.",
+      "TransformRollback": "A transformação encontrou um erro e foi revertida: {detail}"
+    }
+  }
+}

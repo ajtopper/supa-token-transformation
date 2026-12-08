@@ -1,0 +1,65 @@
+<aside class="flex flex-col min-h-0 border-r border-base-300 bg-base-200/60 p-2.5 gap-2">
+  <input
+    type="search"
+    class="input input-sm input-bordered w-full"
+    data-filter="search"
+    value="{{searchQuery}}"
+    placeholder="{{localize 'SUPA_TRANSFORM.Manager.SearchActorsPlaceholder'}}"
+  />
+
+  <div class="flex items-center gap-1">
+    <button
+      type="button"
+      class="btn btn-xs flex-1 {{#if isFilterAll}}btn-primary{{else}}btn-ghost{{/if}}"
+      data-action="setActorFilter"
+      data-value="all"
+    >
+      {{localize "SUPA_TRANSFORM.Manager.FilterAll"}}
+    </button>
+    <button
+      type="button"
+      class="btn btn-xs flex-1 {{#if isFilterWithProfiles}}btn-primary{{else}}btn-ghost{{/if}}"
+      data-action="setActorFilter"
+      data-value="withProfiles"
+    >
+      {{localize "SUPA_TRANSFORM.Manager.FilterWithProfiles"}}
+    </button>
+  </div>
+
+  <div class="grid grid-cols-2 gap-1">
+    <select class="select select-xs select-bordered w-full" data-filter="folder">
+      <option value="">{{localize "SUPA_TRANSFORM.Manager.FilterAllFolders"}}</option>
+      {{#each folders}}
+        <option value="{{this}}" {{#if (eq this ../folderFilter)}}selected{{/if}}>{{this}}</option>
+      {{/each}}
+    </select>
+    <select class="select select-xs select-bordered w-full" data-filter="type">
+      <option value="">{{localize "SUPA_TRANSFORM.Manager.FilterAllTypes"}}</option>
+      {{#each types}}
+        <option value="{{this}}" {{#if (eq this ../typeFilter)}}selected{{/if}}>{{this}}</option>
+      {{/each}}
+    </select>
+  </div>
+
+  <div class="supa-actor-list flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 pr-0.5">
+    {{#each actors}}
+      <button
+        type="button"
+        class="btn btn-sm justify-between h-auto py-1.5 px-2 text-left {{#if isSelected}}btn-primary/20 border-primary{{else}}btn-ghost bg-base-100/60{{/if}}"
+        data-action="selectActor"
+        data-actor-id="{{id}}"
+      >
+        <div class="flex items-center gap-2 min-w-0">
+          <img src="{{img}}" alt="{{name}}" class="w-6 h-6 rounded object-cover shrink-0" />
+          <div class="min-w-0">
+            <div class="text-xs font-semibold truncate">{{name}}</div>
+            <div class="text-[11px] opacity-70 truncate">{{profileCountLabel}}</div>
+          </div>
+        </div>
+        {{#if activeBadge}}
+          <span class="badge badge-xs badge-primary shrink-0">{{activeBadge}}</span>
+        {{/if}}
+      </button>
+    {{/each}}
+  </div>
+</aside>

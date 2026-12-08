@@ -1,0 +1,9 @@
+{
+  "_id": "SupaMacroPicker01",
+  "_key": "!macros!SupaMacroPicker01",
+  "name": "Supa Transform: Open Stage Picker (Selected Token)",
+  "type": "script",
+  "scope": "global",
+  "img": "icons/svg/aura.svg",
+  "command": "await game.modules.get(\"supa-token-transformation\")?.api?.openStagePicker();"
+}

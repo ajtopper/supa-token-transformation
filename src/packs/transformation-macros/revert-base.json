@@ -1,0 +1,9 @@
+{
+  "_id": "SupaMacroRevBase1",
+  "_key": "!macros!SupaMacroRevBase1",
+  "name": "Supa Transform: Revert to Base State (Selected Token)",
+  "type": "script",
+  "scope": "global",
+  "img": "icons/svg/undo.svg",
+  "command": "await game.modules.get(\"supa-token-transformation\")?.api?.revertToBase();"
+}

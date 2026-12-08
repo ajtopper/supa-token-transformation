@@ -1,0 +1,70 @@
+{
+  "id": "supa-token-transformation",
+  "title": "Supa Token Transformation",
+  "description": "Multi-stage, 1-click boss and NPC token transformations with system-agnostic Active Effects, Sequencer VFX, audio, macros, and optional camera choreography.",
+  "authors": [
+    {
+      "name": "ajtopper"
+    }
+  ],
+  "version": "1.0.0",
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14"
+  },
+  "url": "https://github.com/ajtopper/supa-token-transformation",
+  "manifest": "https://github.com/ajtopper/supa-token-transformation/releases/latest/download/module.json",
+  "readme": "README.md",
+  "license": "LICENSE.txt",
+  "changelog": "CHANGELOG.md",
+  "bugs": "https://github.com/ajtopper/supa-token-transformation/issues",
+  "socket": true,
+  "esmodules": [
+    "scripts/supa-token-transformation.mjs"
+  ],
+  "styles": [
+    "styles/supa-token-transformation.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    },
+    {
+      "lang": "pt-BR",
+      "name": "Português (Brasil)",
+      "path": "lang/pt-BR.json"
+    }
+  ],
+  "packs": [
+    {
+      "name": "transformation-macros",
+      "label": "Supa Token Transformation Macros",
+      "type": "Macro",
+      "path": "packs/transformation-macros",
+      "ownership": {
+        "PLAYER": "LIMITED",
+        "ASSISTANT": "OWNER"
+      }
+    }
+  ],
+  "relationships": {
+    "requires": [
+      {
+        "id": "sequencer",
+        "type": "module",
+        "compatibility": {
+          "minimum": "4.0.2"
+        }
+      },
+      {
+        "id": "socketlib",
+        "type": "module",
+        "compatibility": {
+          "minimum": "1.1.4"
+        }
+      }
+    ]
+  }
+}

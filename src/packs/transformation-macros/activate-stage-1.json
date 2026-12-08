@@ -1,0 +1,9 @@
+{
+  "_id": "SupaMacroStage001",
+  "_key": "!macros!SupaMacroStage001",
+  "name": "Supa Transform: Activate Stage 1 (Selected Token)",
+  "type": "script",
+  "scope": "global",
+  "img": "icons/svg/fire.svg",
+  "command": "await game.modules.get(\"supa-token-transformation\")?.api?.activateStage({ stageIndex: 1 });"
+}

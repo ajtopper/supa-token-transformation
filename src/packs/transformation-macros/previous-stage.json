@@ -1,0 +1,9 @@
+{
+  "_id": "SupaMacroPrevStg1",
+  "_key": "!macros!SupaMacroPrevStg1",
+  "name": "Supa Transform: Previous Stage (Selected Token)",
+  "type": "script",
+  "scope": "global",
+  "img": "icons/svg/downgrade.svg",
+  "command": "await game.modules.get(\"supa-token-transformation\")?.api?.previousStage();"
+}
