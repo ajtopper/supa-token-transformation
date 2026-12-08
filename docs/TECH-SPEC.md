@@ -18,9 +18,11 @@
     "minimum": "14",
     "verified": "14"
   },
+  "license": "LICENSE.txt",
+  "readme": "README.md",
   "socket": true,
   "esmodules": [
-    "scripts/main.mjs"
+    "scripts/supa-token-transformation.mjs"
   ],
   "styles": [
     "styles/supa-token-transformation.css"
@@ -34,7 +36,7 @@
     {
       "lang": "pt-BR",
       "name": "Português (Brasil)",
-      "path": "lang/pt-br.json"
+      "path": "lang/pt-BR.json"
     }
   ],
   "packs": [
@@ -74,44 +76,58 @@
 
 ```text
 supa-token-transformation/
+├── AGENTS.md
+├── LICENSE.txt                        # MIT (free/open module)
+├── README.md
+├── CHANGELOG.md
+├── package.json                       # Version synced with module.json; build/test/package scripts
 ├── module.json
 ├── GLOSSARY.md
 ├── docs/
 │   ├── PRD.md
-│   └── TECH-SPEC.md
+│   ├── TECH-SPEC.md
+│   └── schemas/                       # Verified dnd5e, pf2e, tormenta20 schema paths
 ├── lang/
 │   ├── en.json
-│   └── pt-br.json
+│   └── pt-BR.json                     # Exact pt-BR casing, 100% key parity with en.json
 ├── packs/
 │   └── transformation-macros/         # LevelDB Macro compendium (pre-built generic macros)
+├── src/
+│   └── styles/
+│       └── tailwind.css               # Tailwind v4 (no preflight) + scoped DaisyUI 5 dual themes
 ├── styles/
-│   └── supa-token-transformation.css
+│   └── supa-token-transformation.css  # Compiled & committed stylesheet
 ├── templates/
-│   ├── manager-shell.hbs              # Variant A outer structure
+│   ├── manager-shell.hbs              # Variant A outer structure (root <div>, no nested <form>)
 │   ├── manager-sidebar.hbs            # Actor search & filter list
 │   ├── manager-combat-strip.hbs       # Profile selector + 1-click [Base][1..N][Next]
 │   ├── manager-stage-editor.hbs       # Stage pills + 3-tab editor
 │   └── token-hud-popover.hbs          # Compact 1-click Token HUD stage selector
 ├── scripts/
-│   ├── main.mjs                       # Init/ready hooks, public API exposure, settings
+│   ├── supa-token-transformation.mjs  # Single entry point in module.json (init + ready + api)
 │   ├── constants.mjs                  # MODULE_ID, FLAG_KEYS, SCHEMA_VERSION, limits
+│   ├── localization.mjs               # localize, format, has helpers
 │   ├── settings.mjs                   # World & Client game.settings registration
 │   ├── sockets.mjs                    # socketlib registration + remote camera/audio handlers
 │   ├── core/
 │   │   ├── schema.mjs                 # Validation, defaults, JSON export/import, migrations
-│   │   ├── state-store.mjs            # Actor & TokenDocument flag read/write (linked vs unlinked)
+│   │   ├── state-store.mjs            # Actor & TokenDocument flags (ForcedDeletion cleanup)
 │   │   ├── transformer.mjs            # Stage activation, Base State capture/revert, rollback
 │   │   ├── effects-engine.mjs         # v14 ActiveEffect#system.changes + linked effect toggling
-│   │   ├── schema-inspector.mjs       # Actor.system path flattening for key autocomplete
+│   │   ├── schema-inspector.mjs       # Actor.system path flattening + verified system presets
 │   │   ├── choreography.mjs           # Sequencer 4.x burst/aura/sound + camera coordination
-│   │   └── macros.mjs                 # Folder/Macro creation, ID-based sync, deletion cleanup
-│   └── ui/
-│       ├── scene-controls.mjs         # getSceneControlButtons (Record shape + onChange)
-│       ├── manager-app.mjs            # HandlebarsApplicationMixin(ApplicationV2) Variant A
-│       ├── token-hud.mjs              # renderTokenHUD optional 1-click popover
-│       └── actor-sheet-button.mjs     # Optional Actor sheet header shortcut
+│   │   └── macros.mjs                 # Folder/Macro creation, ID-based sync, DialogV2 cleanup
+│   ├── ui/
+│   │   ├── scene-controls.mjs         # getSceneControlButtons (Record shape + onChange)
+│   │   ├── manager-app.mjs            # HandlebarsApplicationMixin(ApplicationV2) Variant A
+│   │   ├── token-hud.mjs              # renderTokenHUD optional 1-click popover
+│   │   └── actor-sheet-button.mjs     # Optional Actor sheet header shortcut
+│   └── release/
+│       ├── package.mjs                # Standard free zip bundler (no --protected)
+│       └── publish.mjs                # Foundry package API release script
 └── tests/
-    └── ...                            # Node test runner / Foundry v14 document mocks
+    ├── helpers/foundry-mock.mjs       # Single Foundry v14 mock seam
+    └── *.test.mjs                     # node --test TDD + integrity/localization/responsive suites
 ```
 
 ---
@@ -297,7 +313,9 @@ Hooks.on("getSceneControlButtons", (controls) => {
 
 ### 4.2 Manager Window (`scripts/ui/manager-app.mjs`)
 - Extends `foundry.applications.api.HandlebarsApplicationMixin(foundry.applications.api.ApplicationV2)`.
-- Uses `DEFAULT_OPTIONS` with `classes: ["supa-token-transformation", "standard-form", "themed"]`, declarative `actions`, vanilla DOM inside `_onRender(context, options)` (`this.element.querySelector(...)`), `foundry.applications.ux.FormDataExtended`, and `render({ force: true })`.
+- Uses `DEFAULT_OPTIONS` with `classes: ["supa-token-transformation", "standard-form", "themed"]`, `window: { contentTag: "form", ... }` (**without** setting `tag: "form"`, which breaks V14 sub-dialogs), declarative `actions`, vanilla DOM inside `_onRender(context, options)` (`this.element.querySelector(...)`), `FormDataExtended` resolved via `foundry.applications?.ux?.FormDataExtended ?? foundry.applications?.fields?.FormDataExtended ?? globalThis.FormDataExtended`, and `render({ force: true })`.
+- Root element in `.hbs` is a `<div>` with `data-theme="{{themeName}}"` (no nested `<form>`). Uses Foundry native `data-tooltip="..."` (never DaisyUI `.tooltip[data-tip]`).
+- Map key removal in flags uses `foundry.data.operators.ForcedDeletion` (never bare `"-=key"` without `ForcedDeletion` primary path).
 - Singleton lookup via `foundry.applications.instances.get("supa-transformation-manager")`.
 - **Variant A Layout Structure (`PARTS`):**
   - `sidebar`: Actor search input, `All` / `With Profiles` toggle, folder/type filter, Actor list with Profile count and `Active Stage` badge.
@@ -437,10 +455,11 @@ Exposed on `init`/`ready`:
 | `defaultStageCount` | `world` | `Number` | `3` | Default Stages seeded on new Profile (`1–10`) |
 | `defaultCameraDuration` | `world` | `Number` | `2500` | Default camera zoom duration in ms |
 | `defaultCameraScale` | `world` | `Number` | `1.5` | Default camera target zoom scale |
+| `theme` | `client` | `String` | `"obsidian"` | Dual DaisyUI theme (`obsidian` dark or `parchment` warm) |
 | `disableCameraChoreography` | `client` | `Boolean` | `false` | Opt out of transformation camera movement on this client |
 | `sfxVolumeMultiplier` | `client` | `Number` | `1.0` | Client multiplier (`0.0–1.0`) for transformation audio |
 
-**i18n Namespace:** `SUPA_TRANSFORM.*` in `lang/en.json` and `lang/pt-br.json` (`Controls`, `Manager`, `Stage`, `Bonuses`, `Choreography`, `HUD`, `Macros`, `Settings`, `Notifications`).
+**i18n Namespace:** `SUPA_TRANSFORM.*` in `lang/en.json` and `lang/pt-BR.json` (`Controls`, `Manager`, `Stage`, `Bonuses`, `Choreography`, `HUD`, `Macros`, `Settings`, `Notifications`), maintaining 100% key parity.
 
 ---
 

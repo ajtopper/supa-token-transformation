@@ -114,8 +114,9 @@ O **Supa Token Transformation** resolve isso oferecendo um fluxo de preparação
 - A UI do Perfil oferece **Exportar JSON**, **Importar JSON** e **Copiar Perfil para outro Actor**.
 - Configurações (`game.settings`):
   - World: `enableTokenHudButton`, `enableActorSheetButton`, `autoGenerateMacros`, `defaultStageCount`, `defaultCameraDuration`, `defaultCameraScale`.
-  - Client: `disableCameraChoreography`, `sfxVolumeMultiplier`.
-- Traduções completas em `lang/en.json` e `lang/pt-br.json` sob o namespace `SUPA_TRANSFORM.*`.
+  - Client: `theme` (`obsidian` padrão / `parchment`), `disableCameraChoreography`, `sfxVolumeMultiplier`.
+- Traduções completas em `lang/en.json` e `lang/pt-BR.json` (paridade 100% de chaves) sob o namespace `SUPA_TRANSFORM.*`.
+- Licença gratuita e aberta (**MIT**), sem bloqueio/proteção (`protected`).
 
 ---
 
