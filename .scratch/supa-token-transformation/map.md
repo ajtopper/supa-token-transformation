@@ -27,12 +27,12 @@ Produce a complete, implementation-ready PRD (`docs/PRD.md`) and Technical Speci
 - [Specify Stage payload: token/actor visual overrides, naming rules, and system-agnostic sheet bonuses](./issues/04-stage-payload-visuals-and-sheet-bonuses.md): Optional visuals (`texture.src`, `img`, size/scale, Dynamic Ring), name mode (`Keep`/`Replace`/`Prefix+Suffix` on Token + optional Actor), v14 `ActiveEffect#system.changes` with Actor-schema autocomplete + linked effects, plus optional one-shot resource/HP action and per-Stage Macro hook.
 - [Design the Scene Controls Manager window and one-click live combat activation UX](./issues/05-scene-controls-window-and-one-click-ux.md): Context-aware `ApplicationV2` Manager from Scene Controls (search Actors / focused Token, 3 default Stages up to 10), modal-free 1-click `[Base]`/`[1..N]`/`Next` triggers, optional Token HUD popover, and optional Actor Sheet header shortcut.
 - [Define auto-generated Macros and Compendium integration](./issues/06-macros-and-compendium-workflow.md): Module LevelDB Compendium with generic token macros + 1-click/optional auto-generated World Macros (Profile or per-Stage) in a dedicated Folder, resolving controlled or sole/linked Scene token, ID-based API calls with name/img sync and deletion cleanup.
+- [Specify GIF/WebP animation layering, audio playback, and optional camera zoom choreography](./issues/07-audiovisual-effects-and-camera-choreography.md): Sequencer one-shot burst (with `swapDelayMs`) + optional persistent aura (`aboveTokens`/`belowTokens`, `.webm` recommended with `.gif`/`.webp` PIXI warning), transition SFX + optional ambient loop, and opt-in per-Stage camera zoom/pan via `socketlib` with `aeris-*` safeguards.
+- [Prototype the Manager window and Quick-Transform HUD layout](./issues/08-ui-wireframe-prototype.md): Validated **Variant A** (Left Actor Search sidebar + Top sticky 1-click Combat Strip + horizontal Stage pills + 3-tab Stage Editor + compact Token HUD popover).
 
 ## Not yet specified
 
-- **Edge cases & failure modes**: Handling missing media assets, disabled/mismatched `Sequencer` or `socketlib` versions, deleting a Token or Actor while transformed, and rollback guarantees on partial failures.
-- **Flag schema versioning & portability**: Schema versioning for Actor/Token flags, future migrations, and whether JSON import/export of Transformation Profiles is needed in v1.
-- **Packaging, Localization & PRD assembly**: `module.json` manifest specification, EN + PT-BR localization strategy, and synthesizing all resolved tickets into `docs/PRD.md` and `docs/TECH-SPEC.md`.
+_All initial fog has graduated into live tickets. Once all tickets are resolved, the map is complete and ready to synthesize into `docs/PRD.md` and `docs/TECH-SPEC.md`._
 
 ## Out of scope
 

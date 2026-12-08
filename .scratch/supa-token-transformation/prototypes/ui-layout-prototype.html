@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROTOTYPE — Supa Token Transformation UI (Variants A / B / C)</title>
+  <!--
+    PROTOTYPE ONLY — Throwaway UI exploration for Ticket 08.
+    Question: "Three structurally different layouts for the Scene Controls Manager + Token HUD Quick-Transform surface, switchable via ?variant=A|B|C."
+    State lives strictly in memory; nothing persists.
+  -->
+  <style>
+    :root {
+      --bg-canvas: #12141a;
+      --bg-window: #1b1e26;
+      --bg-panel: #222631;
+      --bg-elevated: #2a2f3d;
+      --bg-input: #14171f;
+      --border: #353b4b;
+      --border-strong: #495268;
+      --text: #e8ecf4;
+      --text-muted: #9aa3b8;
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.16);
+      --blue: #3b82f6;
+      --blue-soft: rgba(59, 130, 246, 0.16);
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.16);
+      --danger: #ef4444;
+      --purple: #a855f7;
+      --radius: 8px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: radial-gradient(circle at 25% 20%, #1c2230 0%, #0e1015 70%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 20px 88px;
+      font-size: 13px;
+    }
+
+    .proto-banner {
+      max-width: 1220px;
+      margin: 0 auto 14px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px dashed rgba(245, 158, 11, 0.5);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: #fcd34d;
+    }
+
+    .workspace-stage {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1040px) {
+      .workspace-stage { grid-template-columns: 1fr; }
+    }
+
+    /* Foundry-like Window Shell */
+    .fvtt-window {
+      background: var(--bg-window);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+
+    .fvtt-header {
+      background: linear-gradient(180deg, #272c38, #1f232d);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .fvtt-title {
+      font-weight: 600;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .badge-amber { background: var(--accent-soft); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); }
+    .badge-blue { background: var(--blue-soft); color: #93c5fd; border-color: rgba(59, 130, 246, 0.4); }
+    .badge-green { background: var(--green-soft); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
+    .badge-muted { background: var(--bg-elevated); color: var(--text-muted); border-color: var(--border); }
+
+    button {
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      padding: 6px 10px;
+      transition: 0.15s ease;
+    }
+    button:hover { border-color: var(--border-strong); background: #343a4b; }
+    button.primary { background: var(--accent); color: #111; border-color: #d97706; font-weight: 600; }
+    button.primary:hover { background: #fbbf24; }
+    button.blue { background: var(--blue); color: #fff; border-color: #2563eb; font-weight: 600; }
+    button.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
+    button.active-pill {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #fde68a;
+      font-weight: 700;
+    }
+    button.sm { padding: 4px 8px; font-size: 11px; }
+
+    input, select {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      width: 100%;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    label.field-label {
+      display: block;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .muted { color: var(--text-muted); font-size: 11px; }
+
+    /* Token Canvas + HUD Simulation Panel (shared right-side context) */
+    .canvas-sim {
+      background: #141821;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 12px;
+      position: sticky;
+      top: 16px;
+    }
+    .canvas-grid {
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 32px 32px;
+      background-color: #0d1017;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .token-avatar {
+      border-radius: 50%;
+      border: 3px solid var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      background: radial-gradient(circle, #312e81, #1e1b4b);
+      box-shadow: 0 0 24px rgba(245, 158, 11, 0.35);
+      transition: all 0.25s ease;
+      position: relative;
+    }
+    .token-nameplate {
+      margin-top: 8px;
+      background: rgba(0, 0, 0, 0.78);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .hud-popover {
+      margin-top: 12px;
+      background: rgba(20, 23, 31, 0.96);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 8px;
+      width: 100%;
+    }
+    .hud-popover-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fcd34d;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .state-dump {
+      margin-top: 10px;
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #a5b4fc;
+      white-space: pre-wrap;
+      line-height: 1.4;
+    }
+
+    /* Variant A: Two-Pane Master-Detail + Tabbed Stage Editor */
+    .var-a-layout { display: grid; grid-template-columns: 245px 1fr; min-height: 540px; }
+    .var-a-sidebar {
+      background: #171a22;
+      border-right: 1px solid var(--border);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .actor-item {
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: var(--bg-panel);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .actor-item:hover { border-color: var(--border-strong); }
+    .actor-item.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .var-a-main { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .combat-strip {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tab-bar { display: flex; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .card h4 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+
+    /* Variant B: Compact Combat-First Header + Accordion Stack */
+    .var-b-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .var-b-stage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 8px;
+    }
+    .stage-tile {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+      cursor: pointer;
+    }
+    .stage-tile.active { border-color: var(--accent); background: var(--accent-soft); }
+    .accordion-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-panel);
+      overflow: hidden;
+    }
+    .accordion-head {
+      padding: 9px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg-elevated);
+      cursor: pointer;
+    }
+    .accordion-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+    /* Variant C: Three-Column Studio */
+    .var-c-layout { display: grid; grid-template-columns: 205px 195px 1fr; min-height: 560px; }
+    .var-c-col1 { background: #161920; border-right: 1px solid var(--border); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .var-c-col2 { background: #191d26; border-right: 1px solid var(--border); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .var-c-col3 { padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+    .rail-card {
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-panel);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rail-card.editing { border-color: var(--blue); background: var(--blue-soft); }
+    .rail-card.live { box-shadow: inset 3px 0 0 var(--accent); }
+
+    /* Floating Bottom Prototype Switcher */
+    .proto-switcher {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      border: 2px solid #f59e0b;
+      border-radius: 999px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.75);
+      z-index: 9999;
+    }
+    .proto-switcher-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fef3c7;
+      min-width: 220px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="proto-banner">
+    <span><strong>PROTOTYPE (Ticket 08)</strong> — Explore as 3 variações estruturais de layout (?variant=A | B | C ou setas ← / →). Nada é salvo em disco.</span>
+    <span class="muted">Simulação interativa de criação, busca e disparo em 1 clique</span>
+  </div>
+
+  <div class="workspace-stage">
+    <div id="app-root" class="fvtt-window"></div>
+
+    <!-- Shared Live Token + Token HUD Simulator -->
+    <aside class="canvas-sim">
+      <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
+        <strong style="font-size: 12px;">Preview do Canvas & Token HUD</strong>
+        <span class="badge badge-muted" id="sim-link-badge"></span>
+      </div>
+      <div class="canvas-grid">
+        <div id="sim-aura-ring" style="position:absolute; width:126px; height:126px; border-radius:50%; pointer-events:none; transition:0.3s;"></div>
+        <div id="sim-token" class="token-avatar" style="width: 72px; height: 72px;">🐉</div>
+        <div id="sim-nameplate" class="token-nameplate">Ignathar</div>
+      </div>
+
+      <div class="hud-popover">
+        <div class="hud-popover-title">
+          <span>⚡ Token HUD (Botão Direito)</span>
+          <span class="muted">1 Clique</span>
+        </div>
+        <div id="hud-buttons" class="row"></div>
+      </div>
+
+      <div id="state-dump" class="state-dump"></div>
+    </aside>
+  </div>
+
+  <!-- Floating Switcher -->
+  <div class="proto-switcher" role="navigation" aria-label="Prototype Variant Switcher">
+    <button type="button" id="prev-variant" title="Variante anterior (←)">←</button>
+    <div id="variant-label" class="proto-switcher-label"></div>
+    <button type="button" id="next-variant" title="Próxima variante (→)">→</button>
+  </div>
+
+  <script>
+    const VARIANTS = [
+      { key: "A", name: "A (Split Search + Tabbed Stage Editor)" },
+      { key: "B", name: "B (Combat-First Strip + Accordion)" },
+      { key: "C", name: "C (3-Column Studio + Sequence Rail)" }
+    ];
+
+    const state = {
+      variant: "A",
+      search: "",
+      actorFilter: "all", // all | withProfiles
+      selectedActorId: "actor-boss",
+      selectedProfileId: "prof-infernal",
+      editingStageIndex: 1,
+      activeTabA: "visuals", // visuals | bonuses | choreography
+      openAccordionsB: new Set([1]),
+      showActorPickerB: false,
+      actors: [
+        {
+          id: "actor-boss",
+          name: "Ignathar, Dragão Ancião",
+          type: "npc",
+          folder: "Chefões",
+          actorLink: true,
+          baseIcon: "🐉",
+          baseName: "Ignathar",
+          activeStage: null, // { profileId, stageIndex }
+          profiles: [
+            {
+              id: "prof-infernal",
+              name: "Ascensão Abissal",
+              stages: [
+                {
+                  index: 1,
+                  label: "Brasas Despertas",
+                  icon: "🔥",
+                  tokenImg: "tokens/ignathar-s1.webp",
+                  actorImg: "portraits/ignathar-s1.webp",
+                  size: "2x2",
+                  scale: 1.15,
+                  ringEnabled: true,
+                  nameMode: "prefix_suffix",
+                  prefix: "[Desperto] ",
+                  suffix: "",
+                  renameActor: false,
+                  effects: [{ key: "system.attributes.ac.bonus", mode: "ADD", value: "+2" }],
+                  resourceAction: "Refill system.attributes.hp.value to max",
+                  burstAnim: "modules/jb2a/fire_burst.webm (aboveTokens)",
+                  auraAnim: "modules/jb2a/ember_aura.webm (belowTokens)",
+                  sfx: "audio/roar_stage1.ogg (80%)",
+                  camera: { enabled: true, duration: 2200, scale: 1.4, audience: "all", post: "stay" }
+                },
+                {
+                  index: 2,
+                  label: "Forma Infernal",
+                  icon: "😈",
+                  tokenImg: "tokens/ignathar-s2.webp",
+                  actorImg: "portraits/ignathar-s2.webp",
+                  size: "3x3",
+                  scale: 1.35,
+                  ringEnabled: true,
+                  nameMode: "replace",
+                  fullName: "Ignathar, Senhor das Cinzas",
+                  renameActor: true,
+                  effects: [
+                    { key: "system.attributes.ac.bonus", mode: "ADD", value: "+4" },
+                    { key: "system.bonuses.mwak.damage", mode: "ADD", value: "2d6" }
+                  ],
+                  resourceAction: "Add +150 to system.attributes.hp.value",
+                  burstAnim: "modules/jb2a/hellfire_explosion.webm (aboveTokens)",
+                  auraAnim: "modules/jb2a/inferno_ring.webm (belowTokens)",
+                  sfx: "audio/infernal_transform.ogg (100%)",
+                  camera: { enabled: true, duration: 2800, scale: 1.6, audience: "all", post: "stay" }
+                },
+                {
+                  index: 3,
+                  label: "Apocalipse",
+                  icon: "💀",
+                  tokenImg: "tokens/ignathar-s3.webp",
+                  actorImg: "portraits/ignathar-s3.webp",
+                  size: "4x4",
+                  scale: 1.5,
+                  ringEnabled: true,
+                  nameMode: "prefix_suffix",
+                  prefix: "Ω ",
+                  suffix: " [Apocalipse]",
+                  renameActor: true,
+                  effects: [{ key: "system.attributes.ac.bonus", mode: "ADD", value: "+6" }],
+                  resourceAction: "Refill system.attributes.hp.value to max",
+                  burstAnim: "modules/jb2a/supernova.webm (aboveTokens)",
+                  auraAnim: "",
+                  sfx: "audio/cataclysm.ogg (100%)",
+                  camera: { enabled: true, duration: 3000, scale: 1.25, audience: "players", post: "return" }
+                }
+              ]
+            },
+            {
+              id: "prof-spectral",
+              name: "Forma Espectral",
+              stages: [
+                {
+                  index: 1,
+                  label: "Sombra Etérea",
+                  icon: "👻",
+                  tokenImg: "tokens/ignathar-ghost.webp",
+                  actorImg: "portraits/ignathar-ghost.webp",
+                  size: "2x2",
+                  scale: 1.0,
+                  ringEnabled: false,
+                  nameMode: "prefix_suffix",
+                  prefix: "",
+                  suffix: " (Etéreo)",
+                  renameActor: false,
+                  effects: [{ key: "system.traits.ci.value", mode: "ADD", value: "grappled" }],
+                  resourceAction: "None",
+                  burstAnim: "modules/jb2a/mist_burst.webm (aboveTokens)",
+                  auraAnim: "",
+                  sfx: "audio/ghost_wail.ogg (70%)",
+                  camera: { enabled: false, duration: 2000, scale: 1.4, audience: "all", post: "stay" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "actor-necro",
+          name: "Vaelor, o Necromante",
+          type: "npc",
+          folder: "Chefões",
+          actorLink: false,
+          baseIcon: "🧙",
+          baseName: "Vaelor",
+          activeStage: null,
+          profiles: [
+            {
+              id: "prof-lich",
+              name: "Ascensão Lich",
+              stages: [
+                { index: 1, label: "Aura Sombria", icon: "🕯️", tokenImg: "tokens/vaelor-1.webp", actorImg: "", size: "1x1", scale: 1, ringEnabled: false, nameMode: "keep", renameActor: false, effects: [], resourceAction: "None", burstAnim: "", auraAnim: "", sfx: "", camera: { enabled: false, duration: 2000, scale: 1.4, audience: "all", post: "stay" } },
+                { index: 2, label: "Forma Lich", icon: "☠️", tokenImg: "tokens/vaelor-2.webp", actorImg: "", size: "1x1", scale: 1.1, ringEnabled: true, nameMode: "replace", fullName: "Arquilich Vaelor", renameActor: false, effects: [], resourceAction: "None", burstAnim: "", auraAnim: "", sfx: "", camera: { enabled: true, duration: 2500, scale: 1.5, audience: "all", post: "stay" } },
+                { index: 3, label: "Avatar da Morte", icon: "🦇", tokenImg: "tokens/vaelor-3.webp", actorImg: "", size: "2x2", scale: 1.25, ringEnabled: true, nameMode: "prefix_suffix", prefix: "Avatar ", suffix: "", renameActor: false, effects: [], resourceAction: "None", burstAnim: "", auraAnim: "", sfx: "", camera: { enabled: true, duration: 2500, scale: 1.5, audience: "all", post: "stay" } }
+              ]
+            }
+          ]
+        },
+        {
+          id: "actor-goblin",
+          name: "Goblin Batedor",
+          type: "npc",
+          folder: "Lacaios",
+          actorLink: false,
+          baseIcon: "👺",
+          baseName: "Goblin Batedor",
+          activeStage: null,
+          profiles: []
+        }
+      ]
+    };
+
+    function getVariantFromUrl() {
+      const p = new URLSearchParams(location.search).get("variant");
+      return ["A", "B", "C"].includes(p) ? p : "A";
+    }
+
+    function setVariant(key, pushUrl = true) {
+      state.variant = key;
+      if (pushUrl) {
+        try {
+          const url = new URL(location.href);
+          url.searchParams.set("variant", key);
+          history.replaceState(null, "", url);
+        } catch (_) {}
+      }
+      render();
+    }
+
+    function currentActor() {
+      return state.actors.find((a) => a.id === state.selectedActorId) || state.actors[0];
+    }
+
+    function currentProfile(actor) {
+      return actor.profiles.find((p) => p.id === state.selectedProfileId) || actor.profiles[0] || null;
+    }
+
+    function filteredActors() {
+      return state.actors.filter((a) => {
+        if (state.actorFilter === "withProfiles" && a.profiles.length === 0) return false;
+        if (state.search && !a.name.toLowerCase().includes(state.search.toLowerCase())) return false;
+        return true;
+      });
+    }
+
+    function selectActor(actorId) {
+      state.selectedActorId = actorId;
+      const actor = currentActor();
+      state.selectedProfileId = actor.profiles[0]?.id || null;
+      state.editingStageIndex = actor.profiles[0]?.stages[0]?.index || 1;
+      state.openAccordionsB = new Set([state.editingStageIndex]);
+      render();
+    }
+
+    function createDefaultProfile(actorId) {
+      const actor = state.actors.find((a) => a.id === actorId);
+      const id = `prof-${Date.now()}`;
+      actor.profiles.push({
+        id,
+        name: `Transformação ${actor.profiles.length + 1}`,
+        stages: [1, 2, 3].map((i) => ({
+          index: i,
+          label: `Stage ${i}`,
+          icon: ["⚡", "🔥", "👑"][i - 1],
+          tokenImg: "",
+          actorImg: "",
+          size: "1x1",
+          scale: 1,
+          ringEnabled: false,
+          nameMode: "keep",
+          prefix: "",
+          suffix: "",
+          fullName: "",
+          renameActor: false,
+          effects: [],
+          resourceAction: "None",
+          burstAnim: "",
+          auraAnim: "",
+          sfx: "",
+          camera: { enabled: false, duration: 2500, scale: 1.5, audience: "all", post: "stay" }
+        }))
+      });
+      state.selectedProfileId = id;
+      state.editingStageIndex = 1;
+      render();
+    }
+
+    function addStage() {
+      const actor = currentActor();
+      const prof = currentProfile(actor);
+      if (!prof || prof.stages.length >= 10) return;
+      const idx = prof.stages.length + 1;
+      prof.stages.push({
+        index: idx,
+        label: `Stage ${idx}`,
+        icon: "✨",
+        tokenImg: "",
+        actorImg: "",
+        size: "2x2",
+        scale: 1.2,
+        ringEnabled: false,
+        nameMode: "keep",
+        prefix: "",
+        suffix: "",
+        fullName: "",
+        renameActor: false,
+        effects: [],
+        resourceAction: "None",
+        burstAnim: "",
+        auraAnim: "",
+        sfx: "",
+        camera: { enabled: false, duration: 2500, scale: 1.5, audience: "all", post: "stay" }
+      });
+      state.editingStageIndex = idx;
+      state.openAccordionsB.add(idx);
+      render();
+    }
+
+    function activateStage(stageIndex) {
+      const actor = currentActor();
+      const prof = currentProfile(actor);
+      if (!prof) return;
+      actor.activeStage = stageIndex === 0 ? null : { profileId: prof.id, stageIndex };
+      render();
+    }
+
+    function nextStage() {
+      const actor = currentActor();
+      const prof = currentProfile(actor);
+      if (!prof) return;
+      const cur = actor.activeStage?.profileId === prof.id ? actor.activeStage.stageIndex : 0;
+      const next = cur + 1 > prof.stages.length ? 0 : cur + 1;
+      activateStage(next);
+    }
+
+    function computeDisplayName(actor, stage) {
+      if (!stage) return actor.baseName;
+      if (stage.nameMode === "replace" && stage.fullName) return stage.fullName;
+      if (stage.nameMode === "prefix_suffix") return `${stage.prefix || ""}${actor.baseName}${stage.suffix || ""}`;
+      return actor.baseName;
+    }
+
+    function renderStageForm(stage, compact = false) {
+      if (!stage) return `<div class="muted">Nenhum Stage selecionado.</div>`;
+      return `
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="grid-3">
+            <div>
+              <label class="field-label">Nome do Stage (${stage.index}/10)</label>
+              <input value="${stage.label}" oninput="updateStageField('label', this.value)" />
+            </div>
+            <div>
+              <label class="field-label">Imagem do Token (texture.src)</label>
+              <input value="${stage.tokenImg}" placeholder="FilePicker (.webp / .png / .webm)" oninput="updateStageField('tokenImg', this.value)" />
+            </div>
+            <div>
+              <label class="field-label">Avatar do Actor (img)</label>
+              <input value="${stage.actorImg}" placeholder="FilePicker (opcional)" oninput="updateStageField('actorImg', this.value)" />
+            </div>
+          </div>
+          <div class="grid-3">
+            <div>
+              <label class="field-label">Modo de Nome</label>
+              <select onchange="updateStageField('nameMode', this.value)">
+                <option value="keep" ${stage.nameMode === "keep" ? "selected" : ""}>Manter Base State</option>
+                <option value="prefix_suffix" ${stage.nameMode === "prefix_suffix" ? "selected" : ""}>Prefixo / Sufixo</option>
+                <option value="replace" ${stage.nameMode === "replace" ? "selected" : ""}>Substituir Nome Completo</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">${stage.nameMode === "replace" ? "Novo Nome Completo" : "Prefixo / Sufixo"}</label>
+              <input value="${stage.nameMode === "replace" ? (stage.fullName || "") : `${stage.prefix || ""} | ${stage.suffix || ""}`}" placeholder="Ex: [Desperto]" />
+            </div>
+            <div>
+              <label class="field-label">Tamanho / Escala (Opcional)</label>
+              <div class="row">
+                <input style="width:72px" value="${stage.size}" title="Grid WxH" />
+                <input style="width:72px" type="number" step="0.05" value="${stage.scale}" title="Scale" />
+                <span class="badge ${stage.ringEnabled ? "badge-amber" : "badge-muted"}">${stage.ringEnabled ? "Ring ON" : "Ring OFF"}</span>
+              </div>
+            </div>
+          </div>
+          ${compact ? "" : `
+          <div class="grid-2">
+            <div class="card">
+              <h4>Bônus na Ficha (ActiveEffect#system.changes)</h4>
+              ${stage.effects.length === 0 ? `<div class="muted">Nenhum bônus configurado ainda.</div>` :
+                stage.effects.map((e) => `<div class="row" style="margin-bottom:4px;"><code>${e.key}</code> <span class="badge badge-blue">${e.mode}</span> <strong>${e.value}</strong></div>`).join("")}
+              <div class="muted" style="margin-top:6px;">Recurso/HP: <strong>${stage.resourceAction}</strong></div>
+            </div>
+            <div class="card">
+              <h4>Transition Choreography (Sequencer + socketlib)</h4>
+              <div class="muted">Burst: ${stage.burstAnim || "—"}</div>
+              <div class="muted">Aura: ${stage.auraAnim || "—"}</div>
+              <div class="muted">Áudio: ${stage.sfx || "—"}</div>
+              <div class="muted">Câmera: ${stage.camera.enabled ? `Sim (${stage.camera.duration}ms, zoom ${stage.camera.scale}x, ${stage.camera.audience})` : "Desativada"}</div>
+            </div>
+          </div>`}
+        </div>
+      `;
+    }
+
+    function updateStageField(field, val) {
+      const actor = currentActor();
+      const prof = currentProfile(actor);
+      const st = prof?.stages.find((s) => s.index === state.editingStageIndex);
+      if (!st) return;
+      st[field] = val;
+      renderSimulator();
+    }
+
+    function renderVariantA(actor, prof, editingStage) {
+      return `
+        <div class="fvtt-header">
+          <div class="fvtt-title">✨ Supa Token Transformation <span class="badge badge-amber">Variant A</span></div>
+          <div class="row">
+            <button type="button" class="sm" onclick="alert('Gerar Macros do Perfil: '+currentProfile(currentActor())?.name)">⚡ Gerar Macros</button>
+            <button type="button" class="sm" onclick="alert('Abre Compêndio: packs/transformation-macros')">📦 Compêndio</button>
+          </div>
+        </div>
+        <div class="var-a-layout">
+          <div class="var-a-sidebar">
+            <input placeholder="Buscar Actor..." value="${state.search}" oninput="state.search=this.value; render();" />
+            <div class="row">
+              <button type="button" class="sm ${state.actorFilter==='all'?'active-pill':''}" onclick="state.actorFilter='all'; render();">Todos</button>
+              <button type="button" class="sm ${state.actorFilter==='withProfiles'?'active-pill':''}" onclick="state.actorFilter='withProfiles'; render();">Com Perfis</button>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px; overflow-y:auto;">
+              ${filteredActors().map((a) => `
+                <div class="actor-item ${a.id === actor.id ? "selected" : ""}" onclick="selectActor('${a.id}')">
+                  <div>
+                    <div style="font-weight:600;">${a.baseIcon} ${a.name}</div>
+                    <div class="muted">${a.folder} • ${a.profiles.length} perfil(s)</div>
+                  </div>
+                  ${a.activeStage ? `<span class="badge badge-amber">S${a.activeStage.stageIndex}</span>` : ""}
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="var-a-main">
+            <div class="combat-strip">
+              <div>
+                <div style="font-weight:700;">${actor.baseIcon} ${actor.name}</div>
+                <div class="row" style="margin-top:4px;">
+                  ${actor.profiles.map((p) => `
+                    <button type="button" class="sm ${prof?.id === p.id ? "blue" : ""}" onclick="state.selectedProfileId='${p.id}'; state.editingStageIndex=1; render();">${p.name}</button>
+                  `).join("")}
+                  <button type="button" class="sm" onclick="createDefaultProfile('${actor.id}')">+ Novo Perfil (3 Stages)</button>
+                </div>
+              </div>
+              <div class="row">
+                <button type="button" class="sm ${!actor.activeStage ? "active-pill" : ""}" onclick="activateStage(0)">Base</button>
+                ${(prof?.stages || []).map((s) => `
+                  <button type="button" class="sm ${actor.activeStage?.profileId===prof?.id && actor.activeStage?.stageIndex===s.index ? "active-pill" : ""}" onclick="activateStage(${s.index})">${s.icon} ${s.index}</button>
+                `).join("")}
+                <button type="button" class="primary sm" onclick="nextStage()">▶ Próximo</button>
+              </div>
+            </div>
+
+            ${!prof ? `<div class="card">Este Actor ainda não possui Transformation Profile. Clique em <strong>+ Novo Perfil (3 Stages)</strong> acima para criar agora.</div>` : `
+              <div class="row" style="justify-content:space-between;">
+                <div class="row">
+                  ${prof.stages.map((s) => `
+                    <button type="button" class="${state.editingStageIndex === s.index ? "blue" : ""}" onclick="state.editingStageIndex=${s.index}; render();">
+                      ${s.icon} Stage ${s.index}: ${s.label}
+                    </button>
+                  `).join("")}
+                  ${prof.stages.length < 10 ? `<button type="button" onclick="addStage()">+ Stage (${prof.stages.length}/10)</button>` : ""}
+                </div>
+              </div>
+
+              <div class="tab-bar">
+                <button type="button" class="sm ${state.activeTabA==='visuals'?'active-pill':''}" onclick="state.activeTabA='visuals'; render();">1. Visual & Nome</button>
+                <button type="button" class="sm ${state.activeTabA==='bonuses'?'active-pill':''}" onclick="state.activeTabA='bonuses'; render();">2. Bônus na Ficha</button>
+                <button type="button" class="sm ${state.activeTabA==='choreography'?'active-pill':''}" onclick="state.activeTabA='choreography'; render();">3. Animação, Som & Câmera</button>
+              </div>
+
+              <div class="card">
+                ${state.activeTabA === "visuals" ? renderStageForm(editingStage, true) : ""}
+                ${state.activeTabA === "bonuses" ? `
+                  <h4>Active Effects gerenciados + Schema Autocomplete</h4>
+                  ${(editingStage?.effects || []).map((e) => `<div class="row" style="margin-bottom:6px;"><input value="${e.key}" style="flex:2"/><select style="flex:1"><option>${e.mode}</option></select><input value="${e.value}" style="width:90px"/></div>`).join("") || `<div class="muted">Sem regras inline — clique em + Regra para escolher um atributo do schema do Actor.</div>`}
+                  <div class="row" style="margin-top:8px;">
+                    <button type="button" class="sm" onclick="currentProfile(currentActor()).stages.find(s=>s.index===state.editingStageIndex).effects.push({key:'system.attributes.ac.bonus',mode:'ADD',value:'+2'}); render();">+ Regra (Autocomplete)</button>
+                    <span class="muted">Recurso na entrada: <strong>${editingStage?.resourceAction}</strong></span>
+                  </div>
+                ` : ""}
+                ${state.activeTabA === "choreography" ? `
+                  <h4>Sequencer (.webm recomendado; aviso se .gif/.webp) + Áudio + Câmera</h4>
+                  <div class="grid-2">
+                    <div><label class="field-label">Burst de Transição (layer + delay)</label><input value="${editingStage?.burstAnim || ""}" placeholder="ex: modules/jb2a/burst.webm"/></div>
+                    <div><label class="field-label">Aura Persistente (enquanto no Stage)</label><input value="${editingStage?.auraAnim || ""}" placeholder="ex: modules/jb2a/aura.webm"/></div>
+                    <div><label class="field-label">Áudio SFX / Ambiente</label><input value="${editingStage?.sfx || ""}" placeholder="ex: audio/roar.ogg"/></div>
+                    <div>
+                      <label class="field-label">Animação de Câmera</label>
+                      <div class="row">
+                        <button type="button" class="sm ${editingStage?.camera.enabled ? "active-pill" : ""}" onclick="editingCameraToggle()">${editingStage?.camera.enabled ? "Câmera ON" : "Câmera OFF"}</button>
+                        <span class="muted">${editingStage?.camera.duration}ms • ${editingStage?.camera.scale}x • ${editingStage?.camera.audience}</span>
+                      </div>
+                    </div>
+                  </div>
+                ` : ""}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function editingCameraToggle() {
+      const st = currentProfile(currentActor())?.stages.find((s) => s.index === state.editingStageIndex);
+      if (st) { st.camera.enabled = !st.camera.enabled; render(); }
+    }
+
+    function renderVariantB(actor, prof) {
+      return `
+        <div class="fvtt-header">
+          <div class="fvtt-title">⚡ ${actor.baseIcon} ${actor.name} <span class="badge badge-blue">Variant B</span></div>
+          <div class="row">
+            <button type="button" class="sm" onclick="state.showActorPickerB=!state.showActorPickerB; render();">🔍 Trocar Actor (${state.actors.length})</button>
+            <button type="button" class="sm" onclick="createDefaultProfile('${actor.id}')">+ Novo Perfil</button>
+            <button type="button" class="primary sm" onclick="nextStage()">▶ Próximo Stage</button>
+          </div>
+        </div>
+        <div class="var-b-body">
+          ${state.showActorPickerB ? `
+            <div class="card">
+              <div class="row" style="margin-bottom:8px;">
+                <input placeholder="Pesquisar Actor..." value="${state.search}" oninput="state.search=this.value; render();" style="flex:1"/>
+                <button type="button" class="sm" onclick="state.actorFilter=state.actorFilter==='all'?'withProfiles':'all'; render();">Filtro: ${state.actorFilter}</button>
+              </div>
+              <div class="row">${filteredActors().map((a) => `<button type="button" class="sm ${a.id===actor.id?'active-pill':''}" onclick="selectActor('${a.id}'); state.showActorPickerB=false; render();">${a.baseIcon} ${a.name} (${a.profiles.length})</button>`).join("")}</div>
+            </div>
+          ` : ""}
+
+          <div class="row" style="justify-content:space-between;">
+            <div class="row">
+              <span class="muted">Perfil:</span>
+              ${actor.profiles.map((p) => `<button type="button" class="sm ${prof?.id===p.id?'blue':''}" onclick="state.selectedProfileId='${p.id}'; render();">${p.name}</button>`).join("") || `<span class="muted">Nenhum perfil</span>`}
+            </div>
+            <button type="button" class="sm ${!actor.activeStage?'active-pill':''}" onclick="activateStage(0)">↺ Reverter Base State</button>
+          </div>
+
+          <div class="var-b-stage-grid">
+            ${(prof?.stages || []).map((s) => `
+              <div class="stage-tile ${actor.activeStage?.profileId===prof?.id && actor.activeStage?.stageIndex===s.index ? "active" : ""}" onclick="activateStage(${s.index})">
+                <div style="font-size:22px;">${s.icon}</div>
+                <div style="font-weight:700; font-size:12px;">Stage ${s.index}</div>
+                <div class="muted">${s.label}</div>
+              </div>
+            `).join("")}
+            ${prof && prof.stages.length < 10 ? `<div class="stage-tile" onclick="addStage()"><div style="font-size:22px;">➕</div><div style="font-weight:600;">Add Stage</div><div class="muted">${prof.stages.length}/10</div></div>` : ""}
+          </div>
+
+          ${(prof?.stages || []).map((s) => {
+            const isOpen = state.openAccordionsB.has(s.index);
+            return `
+              <div class="accordion-item">
+                <div class="accordion-head" onclick="toggleAccB(${s.index})">
+                  <div class="row">
+                    <strong>${s.icon} Stage ${s.index}: ${s.label}</strong>
+                    <span class="badge badge-muted">${s.size}</span>
+                    ${s.camera.enabled ? `<span class="badge badge-amber">🎥 Câmera</span>` : ""}
+                  </div>
+                  <div class="row">
+                    <button type="button" class="sm" onclick="event.stopPropagation(); activateStage(${s.index})">⚡ Ativar</button>
+                    <span>${isOpen ? "▾" : "▸"}</span>
+                  </div>
+                </div>
+                ${isOpen ? `<div class="accordion-body">${renderStageForm(s, false)}</div>` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function toggleAccB(idx) {
+      if (state.openAccordionsB.has(idx)) state.openAccordionsB.delete(idx);
+      else state.openAccordionsB.add(idx);
+      state.editingStageIndex = idx;
+      render();
+    }
+
+    function renderVariantC(actor, prof, editingStage) {
+      return `
+        <div class="fvtt-header">
+          <div class="fvtt-title">🎛️ Supa Token Studio <span class="badge badge-green">Variant C</span></div>
+          <div class="row">
+            <button type="button" class="sm ${!actor.activeStage?'active-pill':''}" onclick="activateStage(0)">Base State</button>
+            <button type="button" class="primary sm" onclick="nextStage()">▶ Próximo Stage</button>
+          </div>
+        </div>
+        <div class="var-c-layout">
+          <div class="var-c-col1">
+            <input placeholder="Buscar Actor..." value="${state.search}" oninput="state.search=this.value; render();" />
+            ${filteredActors().map((a) => `
+              <div class="card" style="padding:8px; ${a.id===actor.id?'border-color:var(--accent);':''}">
+                <div style="font-weight:700; cursor:pointer;" onclick="selectActor('${a.id}')">${a.baseIcon} ${a.name}</div>
+                <div style="display:flex; flex-direction:column; gap:4px; margin-top:6px;">
+                  ${a.profiles.map((p) => `
+                    <button type="button" class="sm ${a.id===actor.id && prof?.id===p.id ? 'blue' : ''}" style="text-align:left;" onclick="state.selectedActorId='${a.id}'; state.selectedProfileId='${p.id}'; state.editingStageIndex=1; render();">↳ ${p.name}</button>
+                  `).join("")}
+                  <button type="button" class="sm" onclick="createDefaultProfile('${a.id}')">+ Perfil</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="var-c-col2">
+            <div class="row" style="justify-content:space-between;">
+              <strong style="font-size:11px; color:var(--text-muted);">SEQUENCE RAIL</strong>
+              ${prof && prof.stages.length < 10 ? `<button type="button" class="sm" onclick="addStage()">+ Stage</button>` : ""}
+            </div>
+            <div class="rail-card ${!actor.activeStage ? 'live' : ''}" onclick="activateStage(0)">
+              <div class="row" style="justify-content:space-between;"><strong>Base State</strong><span class="muted">Reverter</span></div>
+            </div>
+            ${(prof?.stages || []).map((s) => {
+              const isLive = actor.activeStage?.profileId === prof?.id && actor.activeStage?.stageIndex === s.index;
+              const isEdit = state.editingStageIndex === s.index;
+              return `
+                <div class="rail-card ${isEdit ? 'editing' : ''} ${isLive ? 'live' : ''}" onclick="state.editingStageIndex=${s.index}; render();">
+                  <div class="row" style="justify-content:space-between;">
+                    <strong>${s.icon} S${s.index}</strong>
+                    <button type="button" class="sm ${isLive ? 'active-pill' : ''}" onclick="event.stopPropagation(); activateStage(${s.index});">▶</button>
+                  </div>
+                  <div class="muted">${s.label}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+
+          <div class="var-c-col3">
+            ${editingStage ? renderStageForm(editingStage, false) : `<div class="muted">Crie ou selecione um Perfil para editar Stages.</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSimulator() {
+      const actor = currentActor();
+      const prof = actor.activeStage
+        ? actor.profiles.find((p) => p.id === actor.activeStage.profileId)
+        : currentProfile(actor);
+      const activeSt = actor.activeStage
+        ? prof?.stages.find((s) => s.index === actor.activeStage.stageIndex)
+        : null;
+
+      document.getElementById("sim-link-badge").textContent = actor.actorLink ? "actorLink: true" : "actorLink: false";
+      const tokenEl = document.getElementById("sim-token");
+      const auraEl = document.getElementById("sim-aura-ring");
+      const sizePx = Math.round(72 * (activeSt ? activeSt.scale : 1));
+      tokenEl.style.width = `${sizePx}px`;
+      tokenEl.style.height = `${sizePx}px`;
+      tokenEl.textContent = activeSt ? activeSt.icon : actor.baseIcon;
+      tokenEl.style.borderColor = activeSt?.ringEnabled ? "#f59e0b" : "#64748b";
+      auraEl.style.boxShadow = activeSt?.auraAnim ? "0 0 38px rgba(245, 158, 11, 0.55)" : "none";
+      document.getElementById("sim-nameplate").textContent = computeDisplayName(actor, activeSt);
+
+      const hudEl = document.getElementById("hud-buttons");
+      const viewProf = currentProfile(actor);
+      hudEl.innerHTML = `
+        <button type="button" class="sm ${!actor.activeStage ? "active-pill" : ""}" onclick="activateStage(0)">Base</button>
+        ${(viewProf?.stages || []).map((s) => `
+          <button type="button" class="sm ${actor.activeStage?.profileId===viewProf?.id && actor.activeStage?.stageIndex===s.index ? "active-pill" : ""}" onclick="activateStage(${s.index})">${s.icon} ${s.index}</button>
+        `).join("")}
+      `;
+
+      document.getElementById("state-dump").textContent = JSON.stringify({
+        actor: actor.name,
+        actorLink: actor.actorLink,
+        activeStage: actor.activeStage || "Base State",
+        tokenName: computeDisplayName(actor, activeSt),
+        activeEffects: activeSt ? activeSt.effects.length : 0,
+        cameraMove: activeSt?.camera?.enabled ? activeSt.camera : false
+      }, null, 2);
+    }
+
+    function render() {
+      const actor = currentActor();
+      const prof = currentProfile(actor);
+      const editingStage = prof?.stages.find((s) => s.index === state.editingStageIndex) || prof?.stages[0] || null;
+      const root = document.getElementById("app-root");
+
+      if (state.variant === "A") root.innerHTML = renderVariantA(actor, prof, editingStage);
+      else if (state.variant === "B") root.innerHTML = renderVariantB(actor, prof);
+      else root.innerHTML = renderVariantC(actor, prof, editingStage);
+
+      const vMeta = VARIANTS.find((v) => v.key === state.variant);
+      document.getElementById("variant-label").textContent = vMeta.name;
+      renderSimulator();
+    }
+
+    function cycleVariant(dir) {
+      const idx = VARIANTS.findIndex((v) => v.key === state.variant);
+      const next = VARIANTS[(idx + dir + VARIANTS.length) % VARIANTS.length];
+      setVariant(next.key);
+    }
+
+    document.getElementById("prev-variant").addEventListener("click", () => cycleVariant(-1));
+    document.getElementById("next-variant").addEventListener("click", () => cycleVariant(1));
+    window.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable) return;
+      if (e.key === "ArrowLeft") cycleVariant(-1);
+      if (e.key === "ArrowRight") cycleVariant(1);
+    });
+
+    state.variant = getVariantFromUrl();
+    render();
+  </script>
+</body>
+</html>
