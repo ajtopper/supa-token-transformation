@@ -210,3 +210,30 @@
   max-width: 280px;
   z-index: 80;
 }
+
+/* Configure Settings section headers */
+.supa-settings-group-header {
+  margin: 1.25rem 0 0.5rem 0;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid rgba(140, 150, 175, 0.35);
+}
+
+.supa-settings-group-header:first-child {
+  margin-top: 0.35rem;
+}
+
+.supa-settings-group-header h4.supa-settings-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text-primary, inherit);
+  border: none;
+}
+
+.supa-settings-group-header h4.supa-settings-title i {
+  opacity: 0.85;
+  font-size: 0.9rem;
+}

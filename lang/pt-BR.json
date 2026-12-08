@@ -13,6 +13,12 @@
       "NoProfiles": "Nenhum Perfil de Transformação configurado."
     },
     "Settings": {
+      "Groups": {
+        "UiAndWorkflow": "Interface & Fluxo de Trabalho",
+        "Macros": "Macros",
+        "StageDefaults": "Padrões de Stage & Coreografia",
+        "ClientPreferences": "Preferências do Cliente"
+      },
       "EnableTokenHud": {
         "Name": "Ativar Disparo Rápido no Token HUD",
         "Hint": "Exibe um botão de transformação em 1 clique no Token HUD para tokens cujo Actor possua Perfis de Transformação."
@@ -21,13 +27,53 @@
         "Name": "Ativar Botão no Cabeçalho da Ficha",
         "Hint": "Exibe um atalho Transformações no cabeçalho das fichas de Actor visualizadas pelo GM."
       },
+      "DefaultManagerFilter": {
+        "Name": "Filtro Inicial do Gerenciador de Actors",
+        "Hint": "Escolha se a barra lateral do Gerenciador abre exibindo todos os Actors do Mundo ou apenas os que têm Perfis."
+      },
+      "LinkedTokenSyncScope": {
+        "Name": "Escopo de Sincronização de Tokens Linkados",
+        "Hint": "Escolha se transformar um Actor linkado atualiza tokens apenas na Cena ativa ou em todas as Cenas.",
+        "CurrentScene": "Apenas Cena Ativa",
+        "AllScenes": "Todas as Cenas"
+      },
+      "ShowTransformNotifications": {
+        "Name": "Exibir Notificações de Transformação ao GM",
+        "Hint": "Mostra notificações informativas ao ativar um Stage ou reverter para o Base State."
+      },
       "AutoGenerateMacros": {
         "Name": "Auto-Gerar Macros do Mundo",
         "Hint": "Cria e sincroniza automaticamente Macros do Mundo em uma pasta dedicada ao salvar Perfis de Transformação."
       },
+      "AutoGenerateMacroMode": {
+        "Name": "Modo de Auto-Geração de Macros",
+        "Hint": "Escolha se a auto-geração cria uma macro por Stage (+ Reverter) ou uma macro única de ciclo/seletor por Perfil.",
+        "PerStage": "Macros por Stage (+ Reverter)",
+        "Single": "Macro Única Inteligente do Perfil"
+      },
+      "MacroRootFolderName": {
+        "Name": "Pasta Raiz de Macros do Mundo",
+        "Hint": "Nome da pasta usada ao gerar Macros do Mundo para Perfis de Transformação."
+      },
       "DefaultStageCount": {
         "Name": "Quantidade Padrão de Stages",
         "Hint": "Número de Stages criados automaticamente ao adicionar um novo Perfil de Transformação (1 a 10)."
+      },
+      "DefaultBurstLayer": {
+        "Name": "Camada Padrão de Burst na Transição",
+        "Hint": "Camada padrão do canvas preenchida para animações de Burst em novos Stages."
+      },
+      "DefaultAuraLayer": {
+        "Name": "Camada Padrão de Aura Persistente",
+        "Hint": "Camada padrão do canvas preenchida para Auras Persistentes em novos Stages."
+      },
+      "DefaultVfxScale": {
+        "Name": "Escala Padrão de VFX",
+        "Hint": "Multiplicador de escala padrão relativo ao tamanho do token para animações de burst e aura em novos Stages."
+      },
+      "DefaultSwapDelayMs": {
+        "Name": "Atraso Padrão da Troca Visual (ms)",
+        "Hint": "Atraso padrão em milissegundos entre o início do burst e a troca visual do token em novos Stages."
       },
       "DefaultCameraDuration": {
         "Name": "Duração Padrão do Zoom de Câmera (ms)",
@@ -36,6 +82,14 @@
       "DefaultCameraScale": {
         "Name": "Zoom Alvo Padrão da Câmera",
         "Hint": "Escala alvo padrão do canvas usada quando a coreografia de câmera está ativa em um Stage."
+      },
+      "DefaultCameraAudience": {
+        "Name": "Público Padrão da Câmera",
+        "Hint": "Clientes alvo padrão preenchidos para a coreografia de câmera em novos Stages."
+      },
+      "DefaultCameraPostBehavior": {
+        "Name": "Comportamento Pós-Zoom Padrão da Câmera",
+        "Hint": "Comportamento padrão após o zoom de câmera no token transformado em novos Stages."
       },
       "Theme": {
         "Name": "Tema da Interface",
@@ -46,6 +100,10 @@
       "DisableCameraChoreography": {
         "Name": "Desativar Zoom de Câmera na Transformação",
         "Hint": "Desativa movimentos automáticos de câmera disparados por transformações de token neste cliente."
+      },
+      "DisableVisualVfx": {
+        "Name": "Desativar Efeitos Visuais (VFX) neste Cliente",
+        "Hint": "Desativa animações de burst e aura persistente do Sequencer apenas neste cliente."
       },
       "SfxVolumeMultiplier": {
         "Name": "Multiplicador de Volume de SFX",

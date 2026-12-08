@@ -12,6 +12,7 @@ test("Sequencer burst, persistent aura, audio, and deleteToken cleanup execute w
 
   const actor = new MockActor({ id: "boss-fx" });
   const tokenDoc = new MockTokenDocument({ id: "tok-fx" }, actor);
+  env.mockScene.tokens.push(tokenDoc);
   const stage = createDefaultStage(1);
   stage.choreography.burst = {
     enabled: true,
@@ -40,17 +41,20 @@ test("Sequencer burst, persistent aura, audio, and deleteToken cleanup execute w
   await adapter.playPreSwap({ tokenDoc, stage });
   await adapter.playPostSwap({ tokenDoc, stage });
 
-  assert.equal(env.sequencerCalls.length, 2);
-  const preSections = env.sequencerCalls[0];
-  assert.equal(preSections[0].kind, "effect");
-  assert.equal(preSections[0].layer, "above");
-  assert.deepEqual(preSections[0].scaleOpts, { considerTokenScale: true });
-  assert.equal(preSections[1].kind, "sound");
+  const allSections = env.sequencerCalls.flat();
+  const burstSection = allSections.find((s) => s.kind === "effect" && !s.persist);
+  const sfxSection = allSections.find((s) => s.kind === "sound" && !s.persist);
+  const auraSection = allSections.find((s) => s.kind === "effect" && s.persist);
+  const ambientSection = allSections.find((s) => s.kind === "sound" && s.persist);
 
-  const postSections = env.sequencerCalls[1];
-  assert.equal(postSections[0].persist, true);
-  assert.equal(postSections[0].layer, "below");
-  assert.equal(postSections[1].persist, true);
+  assert.ok(burstSection);
+  assert.equal(burstSection.layer, "above");
+  assert.equal(burstSection.locally, true);
+  assert.deepEqual(burstSection.scaleOpts, { considerTokenScale: true });
+  assert.ok(sfxSection);
+  assert.ok(auraSection);
+  assert.equal(auraSection.layer, "below");
+  assert.ok(ambientSection);
 
   await cleanupTokenChoreography(tokenDoc);
   assert.ok(env.endedEffects.length >= 1);

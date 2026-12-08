@@ -41,6 +41,12 @@ function toNullableString(value) {
 export function createDefaultStage(index = 1, overrides = {}) {
   const defaultDuration = getSetting(SETTINGS.DEFAULT_CAMERA_DURATION, 2500);
   const defaultScale = getSetting(SETTINGS.DEFAULT_CAMERA_SCALE, 1.5);
+  const defaultBurstLayer = getSetting(SETTINGS.DEFAULT_BURST_LAYER, CHOREOGRAPHY_LAYERS.ABOVE);
+  const defaultAuraLayer = getSetting(SETTINGS.DEFAULT_AURA_LAYER, CHOREOGRAPHY_LAYERS.BELOW);
+  const defaultVfxScale = Number(getSetting(SETTINGS.DEFAULT_VFX_SCALE, 1.5)) || 1.5;
+  const defaultSwapDelayMs = Math.max(0, Number(getSetting(SETTINGS.DEFAULT_SWAP_DELAY_MS, 0)) || 0);
+  const defaultAudience = getSetting(SETTINGS.DEFAULT_CAMERA_AUDIENCE, CAMERA_AUDIENCE.ALL);
+  const defaultPostBehavior = getSetting(SETTINGS.DEFAULT_CAMERA_POST_BEHAVIOR, CAMERA_POST_BEHAVIOR.STAY);
 
   const base = {
     id: generateId(),
@@ -86,17 +92,17 @@ export function createDefaultStage(index = 1, overrides = {}) {
       burst: {
         enabled: false,
         file: null,
-        layer: CHOREOGRAPHY_LAYERS.ABOVE,
+        layer: defaultBurstLayer,
         aboveLighting: true,
-        scale: 1.5,
-        swapDelayMs: 0
+        scale: defaultVfxScale,
+        swapDelayMs: defaultSwapDelayMs
       },
       aura: {
         enabled: false,
         file: null,
-        layer: CHOREOGRAPHY_LAYERS.BELOW,
+        layer: defaultAuraLayer,
         aboveLighting: true,
-        scale: 1.5
+        scale: defaultVfxScale
       },
       audio: {
         sfxFile: null,
@@ -109,8 +115,8 @@ export function createDefaultStage(index = 1, overrides = {}) {
         enabled: false,
         durationMs: defaultDuration,
         scale: defaultScale,
-        audience: CAMERA_AUDIENCE.ALL,
-        postBehavior: CAMERA_POST_BEHAVIOR.STAY,
+        audience: defaultAudience,
+        postBehavior: defaultPostBehavior,
         returnDelayMs: 1200
       }
     }

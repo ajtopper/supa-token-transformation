@@ -1,5 +1,6 @@
-import { NAME_MODES } from "../constants.mjs";
+import { LINKED_SYNC_SCOPES, NAME_MODES, SETTINGS } from "../constants.mjs";
 import { localize, format } from "../localization.mjs";
+import { getSetting } from "../settings.mjs";
 import {
   clearManagedEffects,
   restoreLinkedEffectStates,
@@ -141,17 +142,26 @@ function buildTokenRevertUpdate(baseToken) {
 }
 
 async function updateTargetTokens(tokenDoc, updatePayload) {
-  const scene = globalThis.canvas?.scene;
-  if (tokenDoc.actorLink && scene?.tokens) {
-    const linked = scene.tokens.filter((t) => t.actorId === tokenDoc.actorId && t.actorLink);
-    if (linked.length > 0 && typeof scene.updateEmbeddedDocuments === "function") {
-      await scene.updateEmbeddedDocuments(
-        "Token",
-        linked.map((t) => ({ _id: t.id, ...updatePayload })),
-        { panCamera: false }
-      );
-      return;
+  const activeScene = globalThis.canvas?.scene;
+  if (tokenDoc.actorLink) {
+    const syncScope = getSetting(SETTINGS.LINKED_TOKEN_SYNC_SCOPE, LINKED_SYNC_SCOPES.CURRENT_SCENE);
+    const targetScenes = syncScope === LINKED_SYNC_SCOPES.ALL_SCENES && globalThis.game?.scenes?.contents
+      ? globalThis.game.scenes.contents
+      : (activeScene ? [activeScene] : []);
+
+    let updatedAny = false;
+    for (const scene of targetScenes) {
+      const linked = (scene?.tokens ?? []).filter((t) => t.actorId === tokenDoc.actorId && t.actorLink);
+      if (linked.length > 0 && typeof scene.updateEmbeddedDocuments === "function") {
+        await scene.updateEmbeddedDocuments(
+          "Token",
+          linked.map((t) => ({ _id: t.id, ...updatePayload })),
+          { panCamera: false }
+        );
+        updatedAny = true;
+      }
     }
+    if (updatedAny) return;
   }
   await tokenDoc.update(updatePayload, { panCamera: false });
 }
@@ -248,13 +258,15 @@ export async function activateStage({ tokenDoc, profileId, stageIndex, choreogra
       }
     }
 
-    globalThis.ui?.notifications?.info?.(
-      format("SUPA_TRANSFORM.Notifications.StageActivated", {
-        token: tokenUpdate.name,
-        index: stage.index,
-        label: stage.label
-      })
-    );
+    if (getSetting(SETTINGS.SHOW_TRANSFORM_NOTIFICATIONS, true)) {
+      globalThis.ui?.notifications?.info?.(
+        format("SUPA_TRANSFORM.Notifications.StageActivated", {
+          token: tokenUpdate.name,
+          index: stage.index,
+          label: stage.label
+        })
+      );
+    }
     return true;
   } catch (err) {
     // Best-effort rollback to Base State on partial mutation error
@@ -309,9 +321,11 @@ export async function revertToBase({ tokenDoc, choreographyAdapter = null }) {
   }
 
   await clearRuntimeState(tokenDoc);
-  globalThis.ui?.notifications?.info?.(
-    format("SUPA_TRANSFORM.Notifications.RevertedToBase", { token: baseState.token.name })
-  );
+  if (getSetting(SETTINGS.SHOW_TRANSFORM_NOTIFICATIONS, true)) {
+    globalThis.ui?.notifications?.info?.(
+      format("SUPA_TRANSFORM.Notifications.RevertedToBase", { token: baseState.token.name })
+    );
+  }
   return true;
 }
 

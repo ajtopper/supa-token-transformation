@@ -105,7 +105,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
   constructor(options = {}) {
     super(options);
     this._searchQuery = "";
-    this._actorFilter = "all"; // "all" | "withProfiles"
+    this._actorFilter = getSetting(SETTINGS.DEFAULT_MANAGER_FILTER, "all"); // "all" | "withProfiles"
     this._folderFilter = "";
     this._typeFilter = "";
     this._selectedActorId = options.actorId ?? null;
@@ -385,8 +385,9 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this._draftProfile = normalized;
 
     if (getSetting(SETTINGS.AUTO_GENERATE_MACROS, false)) {
+      const macroMode = getSetting(SETTINGS.AUTO_GENERATE_MACRO_MODE, "per_stage");
       const linked = findLinkedMacros({ actorUuid: actor.uuid, profileId: normalized.id });
-      if (linked.length === 0) await generateMacrosForProfile({ actor, profile: normalized, mode: "per_stage" });
+      if (linked.length === 0) await generateMacrosForProfile({ actor, profile: normalized, mode: macroMode });
       else await syncMacrosForProfile({ actor, profile: normalized });
     } else {
       await syncMacrosForProfile({ actor, profile: normalized });

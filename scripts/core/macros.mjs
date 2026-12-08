@@ -1,5 +1,6 @@
-import { FLAG_KEYS, MODULE_ID } from "../constants.mjs";
+import { FLAG_KEYS, MODULE_ID, SETTINGS } from "../constants.mjs";
 import { localize, format } from "../localization.mjs";
+import { getSetting } from "../settings.mjs";
 import { createChoreographyAdapter } from "./choreography.mjs";
 import { getActorProfiles, getRuntimeState } from "./state-store.mjs";
 import { activateStage, nextStage, previousStage, revertToBase } from "./transformer.mjs";
@@ -165,7 +166,10 @@ export function buildPublicApi({ openManager } = {}) {
 
 async function ensureMacroFolder(actorName) {
   const folders = globalThis.game?.folders;
-  const rootName = localize("SUPA_TRANSFORM.Macros.FolderName");
+  const configuredName = getSetting(SETTINGS.MACRO_ROOT_FOLDER_NAME, "");
+  const rootName = (typeof configuredName === "string" && configuredName.trim())
+    ? configuredName.trim()
+    : localize("SUPA_TRANSFORM.Macros.FolderName");
   let rootFolder = folders?.find?.((f) => f.type === "Macro" && !f.folder && f.name === rootName);
   if (!rootFolder) {
     rootFolder = await globalThis.Folder.create({

@@ -307,6 +307,7 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
     tieToDocuments(docs) { this._current.tied = docs.map((d) => d.id); return this; }
     volume(v) { this._current.volume = v; return this; }
     delay(ms) { this._current.delay = ms; return this; }
+    locally(b = true) { this._current.locally = b; return this; }
     async play() {
       sequencerCalls.push(deepClone(this._sections));
       return true;
@@ -441,6 +442,10 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
       contents: folders,
       find: (fn) => folders.find(fn)
     },
+    scenes: {
+      contents: [mockScene],
+      [Symbol.iterator]: function* () { yield* this.contents; }
+    },
     macros: {
       contents: macros,
       filter: (fn) => macros.filter(fn)
@@ -452,6 +457,7 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
       ["socketlib", { id: "socketlib", active: true }]
     ]),
     settings: {
+      settings: registeredSettings,
       register(mod, key, def) {
         registeredSettings.set(`${mod}.${key}`, def);
         if (!settings.has(`${mod}.${key}`)) settings.set(`${mod}.${key}`, def.default);

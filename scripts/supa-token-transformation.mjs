@@ -1,6 +1,6 @@
 import { MODULE_ID } from "./constants.mjs";
 import { localize, log } from "./localization.mjs";
-import { registerModuleSettings } from "./settings.mjs";
+import { registerModuleSettings, injectSettingsGroupHeaders } from "./settings.mjs";
 import { initSockets } from "./sockets.mjs";
 import { cleanupTokenChoreography } from "./core/choreography.mjs";
 import { cancelPendingTransition } from "./core/transformer.mjs";
@@ -30,6 +30,7 @@ Hooks.once("init", () => {
   }
 
   Hooks.on("getSceneControlButtons", registerSceneControls);
+  Hooks.on("renderSettingsConfig", injectSettingsGroupHeaders);
   Hooks.on("renderTokenHUD", handleRenderTokenHUD);
   Hooks.on("getHeaderControlsActorSheetV2", handleActorSheetHeaderControls);
   Hooks.on("getActorSheetHeaderButtons", handleLegacyActorSheetHeaderButtons);

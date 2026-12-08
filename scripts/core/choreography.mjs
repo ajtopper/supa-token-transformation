@@ -1,7 +1,13 @@
 import { CHOREOGRAPHY_LAYERS, SETTINGS } from "../constants.mjs";
 import { format, log } from "../localization.mjs";
 import { getSetting } from "../settings.mjs";
-import { broadcastCameraPan, broadcastFallbackSound } from "../sockets.mjs";
+import {
+  broadcastCameraPan,
+  broadcastEndVisualVfx,
+  broadcastFallbackSound,
+  broadcastVisualVfx,
+  isSocketReady
+} from "../sockets.mjs";
 
 function isSequencerActive() {
   return Boolean(
@@ -42,7 +48,7 @@ function ambientSoundName(tokenId) {
 export async function cleanupTokenChoreography(tokenDoc) {
   if (!tokenDoc?.id || !isSequencerActive()) return;
   try {
-    await globalThis.Sequencer.EffectManager.endEffects({ name: auraEffectName(tokenDoc.id) });
+    await broadcastEndVisualVfx([auraEffectName(tokenDoc.id)]);
     await globalThis.Sequencer.EffectManager.endEffects({ name: ambientSoundName(tokenDoc.id) });
   } catch (err) {
     log(`Cleanup error for token ${tokenDoc.id}: ${err.message}`, "warn");
@@ -59,6 +65,7 @@ export function createChoreographyAdapter() {
       const token = resolveCanvasToken(tokenDoc);
       const hasBurst = Boolean(ch.burst?.enabled && ch.burst?.file);
       const hasSfx = Boolean(ch.audio?.sfxFile);
+      const localVfxDisabled = getSetting(SETTINGS.DISABLE_VISUAL_VFX, false);
 
       if (!hasBurst && !hasSfx) return;
 
@@ -74,10 +81,22 @@ export function createChoreographyAdapter() {
       }
 
       try {
+        if (hasBurst && isSocketReady()) {
+          await broadcastVisualVfx({
+            sceneId: globalThis.canvas?.scene?.id,
+            tokenId: tokenDoc.id,
+            file: ch.burst.file,
+            layer: ch.burst.layer,
+            aboveLighting: ch.burst.aboveLighting !== false,
+            scale: Number(ch.burst.scale) || 1.5,
+            persist: false
+          });
+        }
+
         const seq = new globalThis.Sequence();
         let hasSections = false;
 
-        if (hasBurst) {
+        if (hasBurst && !isSocketReady() && !localVfxDisabled) {
           seq.effect()
             .file(ch.burst.file)
             .attachTo(token)
@@ -109,13 +128,27 @@ export function createChoreographyAdapter() {
       const token = resolveCanvasToken(tokenDoc);
       const hasAura = Boolean(ch.aura?.enabled && ch.aura?.file);
       const hasAmbient = Boolean(ch.audio?.ambientFile);
+      const localVfxDisabled = getSetting(SETTINGS.DISABLE_VISUAL_VFX, false);
 
       if ((hasAura || hasAmbient) && isSequencerActive() && token) {
         try {
+          if (hasAura && isSocketReady()) {
+            await broadcastVisualVfx({
+              sceneId: globalThis.canvas?.scene?.id,
+              tokenId: tokenDoc.id,
+              file: ch.aura.file,
+              layer: ch.aura.layer,
+              aboveLighting: ch.aura.aboveLighting !== false,
+              scale: Number(ch.aura.scale) || 1.5,
+              persist: true,
+              name: auraEffectName(tokenDoc.id)
+            });
+          }
+
           const seq = new globalThis.Sequence();
           let hasSections = false;
 
-          if (hasAura) {
+          if (hasAura && !isSocketReady() && !localVfxDisabled) {
             seq.effect()
               .file(ch.aura.file)
               .attachTo(token)

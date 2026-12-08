@@ -13,6 +13,12 @@
       "NoProfiles": "No Transformation Profiles configured."
     },
     "Settings": {
+      "Groups": {
+        "UiAndWorkflow": "UI & Workflow",
+        "Macros": "Macros",
+        "StageDefaults": "Stage & Choreography Defaults",
+        "ClientPreferences": "Client Preferences"
+      },
       "EnableTokenHud": {
         "Name": "Enable Token HUD Quick-Transform",
         "Hint": "Show a 1-click transformation button on the Token HUD for tokens whose Actor has Transformation Profiles."
@@ -21,13 +27,53 @@
         "Name": "Enable Actor Sheet Header Button",
         "Hint": "Show a Transformations shortcut button in the header of GM-viewed Actor sheets."
       },
+      "DefaultManagerFilter": {
+        "Name": "Default Manager Actor Filter",
+        "Hint": "Choose whether the Transformation Manager sidebar starts showing all World Actors or only those with Profiles."
+      },
+      "LinkedTokenSyncScope": {
+        "Name": "Linked Token Sync Scope",
+        "Hint": "Choose whether transforming a linked Actor updates tokens only on the active Scene or across all Scenes.",
+        "CurrentScene": "Active Scene Only",
+        "AllScenes": "All Scenes"
+      },
+      "ShowTransformNotifications": {
+        "Name": "Show GM Transformation Notifications",
+        "Hint": "Display informational toast notifications when activating a Stage or reverting to Base State."
+      },
       "AutoGenerateMacros": {
         "Name": "Auto-Generate World Macros",
         "Hint": "Automatically create and sync World Macros in a dedicated folder when saving Transformation Profiles."
       },
+      "AutoGenerateMacroMode": {
+        "Name": "Auto-Generated Macro Mode",
+        "Hint": "Choose whether auto-generation creates one macro per Stage (plus Revert) or a single cycling/picker macro per Profile.",
+        "PerStage": "Per-Stage Macros (+ Revert)",
+        "Single": "Single Smart Profile Macro"
+      },
+      "MacroRootFolderName": {
+        "Name": "World Macros Root Folder",
+        "Hint": "Folder name used when generating World Macros for Transformation Profiles."
+      },
       "DefaultStageCount": {
         "Name": "Default Stage Count",
         "Hint": "Number of Stages created automatically when adding a new Transformation Profile (1 to 10)."
+      },
+      "DefaultBurstLayer": {
+        "Name": "Default Burst Animation Layer",
+        "Hint": "Default canvas layer seeded for Transition Burst animations on new Stages."
+      },
+      "DefaultAuraLayer": {
+        "Name": "Default Persistent Aura Layer",
+        "Hint": "Default canvas layer seeded for Persistent Stage Auras on new Stages."
+      },
+      "DefaultVfxScale": {
+        "Name": "Default VFX Scale Multiplier",
+        "Hint": "Default scale multiplier relative to token size for burst and aura animations on new Stages."
+      },
+      "DefaultSwapDelayMs": {
+        "Name": "Default Visual Swap Delay (ms)",
+        "Hint": "Default delay in milliseconds between burst start and token visual swap on new Stages."
       },
       "DefaultCameraDuration": {
         "Name": "Default Camera Zoom Duration (ms)",
@@ -36,6 +82,14 @@
       "DefaultCameraScale": {
         "Name": "Default Camera Target Zoom",
         "Hint": "Default target canvas scale used when camera choreography is enabled on a Stage."
+      },
+      "DefaultCameraAudience": {
+        "Name": "Default Camera Audience",
+        "Hint": "Default target clients seeded for camera choreography on new Stages."
+      },
+      "DefaultCameraPostBehavior": {
+        "Name": "Default Camera Post-Animation Behavior",
+        "Hint": "Default camera behavior after zooming onto the transforming token on new Stages."
       },
       "Theme": {
         "Name": "UI Theme",
@@ -46,6 +100,10 @@
       "DisableCameraChoreography": {
         "Name": "Disable Transformation Camera Pan",
         "Hint": "Opt out of automatic camera pan/zoom movements triggered by token transformations on this client."
+      },
+      "DisableVisualVfx": {
+        "Name": "Disable Transformation Visual VFX (Client)",
+        "Hint": "Opt out of Sequencer burst and persistent aura animations on this client."
       },
       "SfxVolumeMultiplier": {
         "Name": "Transformation SFX Volume Multiplier",
