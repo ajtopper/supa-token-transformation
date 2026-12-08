@@ -1,5 +1,3 @@
-2026/12/08-18:47:37.151 12bf4 Delete type=3 #1
-2026/12/08-18:47:37.241 12b40 Level-0 table #5: started
-2026/12/08-18:47:37.349 12b40 Level-0 table #5: 742 bytes OK
-2026/12/08-18:47:37.369 12b40 Delete type=0 #3
-2026/12/08-18:47:37.369 12b40 Manual compaction at level-0 from '!macros!SupaMacroNextStg1' @ 72057594037927935 : 1 .. '!macros!SupaMacroStage003' @ 0 : 0; will stop at (end)
+2026/12/08-18:55:29.804 10ea0 Recovering log #4
+2026/12/08-18:55:29.807 10ea0 Delete type=0 #4
+2026/12/08-18:55:29.807 10ea0 Delete type=3 #2
