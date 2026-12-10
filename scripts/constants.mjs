@@ -35,7 +35,7 @@ export const SETTINGS = Object.freeze({
   DISABLE_CAMERA_CHOREOGRAPHY: "disableCameraChoreography",
   DISABLE_VISUAL_VFX: "disableVisualVfx",
   SFX_VOLUME_MULTIPLIER: "sfxVolumeMultiplier",
-  PATREON_WELCOME_SEEN: "patreonWelcomeSeen"
+  SHOW_WELCOME_SCREEN: "showWelcomeScreen"
 });
 
 export const LINKED_SYNC_SCOPES = Object.freeze({

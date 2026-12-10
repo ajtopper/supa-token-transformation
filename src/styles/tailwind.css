@@ -267,25 +267,7 @@
   z-index: 80;
 }
 
-/* Non-blocking first-login Tales of Dan Patreon badge (frameless ApplicationV2 has no .application class in v14) */
-.supa-patreon-badge-app {
-  position: fixed !important;
-  left: 92px;
-  bottom: 88px;
-  width: 332px;
-  max-width: calc(100vw - 2rem);
-  z-index: var(--z-index-ui, 60);
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  pointer-events: auto;
-}
-
-.supa-patreon-badge-app .window-content {
-  padding: 0;
-  overflow: visible;
-  background: transparent;
-}
+/* Welcome window inherits standard ApplicationV2 framing & centering */
 
 /* Configure Settings section headers */
 .supa-settings-group-header {

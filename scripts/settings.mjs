@@ -276,12 +276,13 @@ export function registerModuleSettings(onThemeChange) {
     default: 1.0
   });
 
-  // Hidden per-client flag ensuring the Tales of Dan Patreon invite shows strictly once at first login
-  settings.register(MODULE_ID, SETTINGS.PATREON_WELCOME_SEEN, {
+  settings.register(MODULE_ID, SETTINGS.SHOW_WELCOME_SCREEN, {
+    name: localize("SUPA_TRANSFORM.Settings.ShowWelcomeScreen.Name"),
+    hint: localize("SUPA_TRANSFORM.Settings.ShowWelcomeScreen.Hint"),
     scope: "client",
-    config: false,
+    config: true,
     type: Boolean,
-    default: false
+    default: true
   });
 }
 

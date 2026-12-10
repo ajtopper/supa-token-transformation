@@ -108,6 +108,10 @@
       "SfxVolumeMultiplier": {
         "Name": "Multiplicador de Volume de SFX",
         "Hint": "Multiplicador de volume local (0.0 a 1.0) aplicado aos efeitos sonoros de transformação."
+      },
+      "ShowWelcomeScreen": {
+        "Name": "Exibir Tela de Boas-Vindas ao Entrar",
+        "Hint": "Exibe a tela de boas-vindas do Supa Token Transformation para o GM ao carregar um mundo."
       }
     },
     "Manager": {
@@ -202,10 +206,17 @@
       "MacroHookPlaceholder": "UUID da Macro (ex: Macro.xyz...)"
     },
     "Patreon": {
+      "WindowTitle": "Boas-vindas — Supa Token Transformation",
       "Title": "Supa Token Transformation é gratuito para sempre",
+      "Subtitle": "Transformações multiestágio em 1 clique para chefes e NPCs no Foundry VTT v14.",
+      "HighlightVisuals": "Troque arte de token, retrato, tamanho, Dynamic Token Ring e nomes em até 10 Stages.",
+      "HighlightEffects": "Aplique Active Effects agnósticos de sistema, ações de recursos e Macros por Stage.",
+      "HighlightChoreography": "Sincronize bursts VFX do Sequencer, auras persistentes, áudio e zoom de câmera.",
       "Body": "Visite o Patreon Tales of Dan para se inscrever e acessar outros módulos para Foundry VTT v14.",
       "VisitButton": "Visitar Patreon Tales of Dan",
-      "DismissButton": "Dispensar"
+      "OpenManagerButton": "Abrir Gerenciador",
+      "DontShowAgain": "Não mostrar novamente",
+      "DismissButton": "Fechar"
     },
     "Choreography": {
       "EnabledBadge": "Ativo",
