@@ -307,13 +307,13 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       showFullNameInput: editingStage?.naming?.mode === NAME_MODES.REPLACE,
       showPrefixSuffixInputs: editingStage?.naming?.mode === NAME_MODES.PREFIX_SUFFIX,
       changeModes: [
-        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.ADD ?? 2, label: "ADD" },
-        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.OVERRIDE ?? 5, label: "OVERRIDE" },
-        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.MULTIPLY ?? 1, label: "MULTIPLY" },
-        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.UPGRADE ?? 4, label: "UPGRADE" },
-        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.DOWNGRADE ?? 3, label: "DOWNGRADE" },
-        { value: globalThis.CONST?.ACTIVE_EFFECT_MODES?.SUBTRACT ?? 6, label: "SUBTRACT" }
-      ],
+        { value: "add", label: "ADD" },
+        { value: "override", label: "OVERRIDE" },
+        { value: "multiply", label: "MULTIPLY" },
+        { value: "upgrade", label: "UPGRADE" },
+        { value: "downgrade", label: "DOWNGRADE" },
+        { value: "subtract", label: "SUBTRACT" }
+      ].filter((opt) => !globalThis.CONST?.ACTIVE_EFFECT_CHANGE_TYPES || Object.hasOwn(globalThis.CONST.ACTIVE_EFFECT_CHANGE_TYPES, opt.value)),
       attributeKeys,
       presetEffectKeys: systemPresets.effectKeys,
       presetResourceValuePath: systemPresets.resourceValuePath,
@@ -786,7 +786,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     if (!st) return;
     st.bonuses.managedEffects.push({
       key: getSystemPresets().effectKeys[0] ?? "",
-      mode: globalThis.CONST?.ACTIVE_EFFECT_MODES?.ADD ?? 2,
+      type: "add",
       value: "0",
       priority: null
     });
@@ -810,7 +810,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     if (!st || !target.dataset.presetKey) return;
     st.bonuses.managedEffects.push({
       key: target.dataset.presetKey,
-      mode: globalThis.CONST?.ACTIVE_EFFECT_MODES?.ADD ?? 2,
+      type: "add",
       value: "+2",
       priority: null
     });

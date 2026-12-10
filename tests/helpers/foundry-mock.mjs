@@ -383,7 +383,15 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
   };
 
   globalThis.CONST = {
-    ACTIVE_EFFECT_MODES: { CUSTOM: 0, MULTIPLY: 1, ADD: 2, DOWNGRADE: 3, UPGRADE: 4, OVERRIDE: 5, SUBTRACT: 6 }
+    ACTIVE_EFFECT_CHANGE_TYPES: {
+      custom: 0,
+      multiply: 10,
+      add: 20,
+      subtract: 20,
+      downgrade: 30,
+      upgrade: 40,
+      override: 50
+    }
   };
 
   globalThis.ui = {

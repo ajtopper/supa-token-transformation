@@ -20,13 +20,13 @@ test("unlinked token transformation isolates copies, replaces stages non-cumulat
   const profile = createDefaultProfile({ name: "Lich Ascension", stageCount: 3 });
   profile.stages[0].visuals.tokenImg = "tokens/s1.webp";
   profile.stages[0].naming = { mode: "prefix_suffix", prefix: "[Dark] ", suffix: "", fullName: null, renameActor: false };
-  profile.stages[0].bonuses.managedEffects = [{ key: "system.attributes.ac.bonus", mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: "2", priority: null }];
+  profile.stages[0].bonuses.managedEffects = [{ key: "system.attributes.ac.bonus", type: "add", value: "2", priority: null }];
 
   profile.stages[1].visuals.tokenImg = "tokens/s2.webp";
   profile.stages[1].visuals.width = 2;
   profile.stages[1].visuals.height = 2;
   profile.stages[1].naming = { mode: "replace", fullName: "Archlich", prefix: null, suffix: null, renameActor: true };
-  profile.stages[1].bonuses.managedEffects = [{ key: "system.attributes.ac.bonus", mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: "5", priority: null }];
+  profile.stages[1].bonuses.managedEffects = [{ key: "system.attributes.ac.bonus", type: "add", value: "5", priority: null }];
 
   await saveActorProfiles(actor, [profile]);
 

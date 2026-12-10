@@ -270,9 +270,9 @@
           {{#each editingStage.bonuses.managedEffects}}
             <div class="grid grid-cols-[1fr_110px_90px_70px_32px] gap-1.5 items-center">
               <input type="text" list="supa-attribute-keys" class="input input-sm input-bordered" name="stage.bonuses.managedEffects.{{@index}}.key" data-stage-field value="{{key}}" placeholder="{{localize 'SUPA_TRANSFORM.Bonuses.AttributeKey'}}" aria-label="{{localize 'SUPA_TRANSFORM.Bonuses.AttributeKey'}}" />
-              <select class="select select-sm select-bordered" name="stage.bonuses.managedEffects.{{@index}}.mode" data-stage-field aria-label="{{localize 'SUPA_TRANSFORM.Bonuses.ChangeMode'}}">
+              <select class="select select-sm select-bordered" name="stage.bonuses.managedEffects.{{@index}}.type" data-stage-field aria-label="{{localize 'SUPA_TRANSFORM.Bonuses.ChangeMode'}}">
                 {{#each ../changeModes}}
-                  <option value="{{value}}" {{#if (eq value ../mode)}}selected{{/if}}>{{label}}</option>
+                  <option value="{{value}}" {{#if (eq value ../type)}}selected{{/if}}>{{label}}</option>
                 {{/each}}
               </select>
               <input type="text" class="input input-sm input-bordered" name="stage.bonuses.managedEffects.{{@index}}.value" data-stage-field value="{{value}}" placeholder="{{localize 'SUPA_TRANSFORM.Bonuses.Value'}}" aria-label="{{localize 'SUPA_TRANSFORM.Bonuses.Value'}}" />

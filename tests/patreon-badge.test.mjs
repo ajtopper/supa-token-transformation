@@ -41,3 +41,9 @@ test("patreon-welcome-badge.hbs includes official Tales of Dan Patreon URL and a
   assert.ok(tpl.includes('rel="noopener noreferrer"'));
   assert.ok(tpl.includes('data-action="dismiss"'));
 });
+
+test("compiled CSS styles .supa-patreon-badge-app directly for frameless v14 ApplicationV2", () => {
+  const css = fs.readFileSync(path.join(ROOT, "styles", "supa-token-transformation.css"), "utf8");
+  assert.match(css, /\.supa-patreon-badge-app\s*\{[^}]*position:\s*fixed/i);
+  assert.equal(css.includes(".application.supa-patreon-badge-app"), false);
+});

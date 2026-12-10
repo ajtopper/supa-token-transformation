@@ -12,6 +12,38 @@ import {
 } from "../constants.mjs";
 import { getSetting } from "../settings.mjs";
 
+const LEGACY_MODE_TO_TYPE = {
+  0: "custom",
+  1: "multiply",
+  2: "add",
+  3: "downgrade",
+  4: "upgrade",
+  5: "override",
+  6: "subtract"
+};
+
+/**
+ * Normalize an ActiveEffect change type, converting legacy v13 numeric modes to v14 string types.
+ * @param {string|undefined|null} rawType
+ * @param {number|string|undefined|null} rawMode
+ * @returns {string}
+ */
+export function normalizeEffectChangeType(rawType, rawMode) {
+  if (typeof rawType === "string" && rawType.trim().length > 0) {
+    return rawType.trim();
+  }
+  if (rawMode !== undefined && rawMode !== null && rawMode !== "") {
+    if (typeof rawMode === "string" && Number.isNaN(Number(rawMode)) && rawMode.trim().length > 0) {
+      return rawMode.trim();
+    }
+    const num = Number(rawMode);
+    if (Number.isInteger(num) && Object.hasOwn(LEGACY_MODE_TO_TYPE, num)) {
+      return LEGACY_MODE_TO_TYPE[num];
+    }
+  }
+  return "add";
+}
+
 function generateId() {
   return globalThis.foundry?.utils?.randomID?.() ?? Math.random().toString(36).slice(2, 10);
 }
@@ -193,7 +225,7 @@ export function normalizeStage(rawStage, index) {
           .filter((e) => e && typeof e.key === "string" && e.key.trim().length > 0)
           .map((e) => ({
             key: e.key.trim(),
-            mode: Number.isFinite(Number(e.mode)) ? Number(e.mode) : 2,
+            type: normalizeEffectChangeType(e.type, e.mode),
             value: String(e.value ?? "0"),
             priority: toNullableNumber(e.priority)
           }));

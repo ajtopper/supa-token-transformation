@@ -71,7 +71,7 @@ test("state-store routes runtime state to TokenDocument when unlinked and World 
   assert.equal(unlinkedToken.flags["supa-token-transformation"]?.state, undefined);
 });
 
-test("normalizeStage handles expandObject numeric-keyed managedEffects and mixed linkedEffectIds", () => {
+test("normalizeStage handles expandObject numeric-keyed managedEffects, legacy numeric modes, and mixed linkedEffectIds", () => {
   setupFoundryMock();
   const normalized = validateAndNormalizeProfile({
     name: "FormData Shape",
@@ -80,7 +80,8 @@ test("normalizeStage handles expandObject numeric-keyed managedEffects and mixed
         label: "S1",
         bonuses: {
           managedEffects: {
-            0: { key: "system.attributes.ac.bonus", mode: "2", value: "+3", priority: "" }
+            0: { key: "system.attributes.ac.bonus", mode: "2", value: "+3", priority: "" },
+            1: { key: "system.attributes.hp.max", type: "override", value: "200", priority: "10" }
           },
           linkedEffectIds: [false, "eff-1", "eff-1"]
         }
@@ -88,7 +89,8 @@ test("normalizeStage handles expandObject numeric-keyed managedEffects and mixed
     ]
   });
 
-  assert.equal(normalized.stages[0].bonuses.managedEffects.length, 1);
-  assert.equal(normalized.stages[0].bonuses.managedEffects[0].mode, 2);
+  assert.equal(normalized.stages[0].bonuses.managedEffects.length, 2);
+  assert.equal(normalized.stages[0].bonuses.managedEffects[0].type, "add");
+  assert.equal(normalized.stages[0].bonuses.managedEffects[1].type, "override");
   assert.deepEqual(normalized.stages[0].bonuses.linkedEffectIds, ["eff-1"]);
 });
