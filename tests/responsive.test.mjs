@@ -12,6 +12,10 @@ test("compiled CSS is clean of DaisyUI .tabs{ and .toggle{ core leaks and Tailwi
   const css = fs.readFileSync(cssPath, "utf8");
   assert.equal(/(^|[{}])\s*\.tabs\{/.test(css), false, "Built CSS must not emit global .tabs{ rule");
   assert.equal(/(^|[{}])\s*\.toggle\{/.test(css), false, "Built CSS must not emit global .toggle{ rule");
+  assert.equal(/(^|[{}])\s*\.flex\{/.test(css), false, "Built CSS must scope .flex under .supa-token-transformation");
+  assert.equal(/(^|[{}])\s*\.grid-cols-1\{/.test(css), false, "Built CSS must scope .grid-cols-1 under .supa-token-transformation");
+  assert.equal(/(^|[{}])\s*\.hidden\{/.test(css), false, "Built CSS must scope .hidden under .supa-token-transformation");
+  assert.ok(css.includes(".supa-token-transformation .flex{"), "Built CSS must include scoped .supa-token-transformation .flex");
 });
 
 test("templates use native Foundry data-tooltip and never DaisyUI .tooltip[data-tip]", () => {
