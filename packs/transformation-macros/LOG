@@ -3,3 +3,16 @@
 2026/12/09-20:58:12.891 b588 Level-0 table #13: 953 bytes OK
 2026/12/09-20:58:12.895 b588 Delete type=0 #11
 2026/12/09-20:58:12.895 b588 Delete type=3 #10
+2026/12/09-21:21:53.953 17688 Level-0 table #16: started
+2026/12/09-21:21:53.959 17688 Level-0 table #16: 955 bytes OK
+2026/12/09-21:21:53.960 17688 Delete type=0 #14
+2026/12/09-21:21:53.962 17688 Moved #5 to level-1 742 bytes OK: files[ 3 1 0 0 0 0 0 ]
+2026/12/09-21:21:53.962 17688 Manual compaction at level-0 from '!macros!SupaMacroNextStg1' @ 72057594037927935 : 1 .. '!macros!null' @ 0 : 0; will stop at '!macros!null' @ 8 : 1
+2026/12/09-21:21:53.962 17688 Compacting 3@0 + 0@1 files
+2026/12/09-21:21:53.967 17688 Generated table #17@0: 1 keys, 622 bytes
+2026/12/09-21:21:53.967 17688 Compacted 3@0 + 0@1 files => 622 bytes
+2026/12/09-21:21:53.969 17688 compacted to: files[ 0 2 0 0 0 0 0 ]
+2026/12/09-21:21:53.969 17688 Delete type=2 #9
+2026/12/09-21:21:53.969 17688 Delete type=2 #13
+2026/12/09-21:21:53.969 17688 Delete type=2 #16
+2026/12/09-21:21:53.969 17688 Manual compaction at level-0 from '!macros!null' @ 8 : 1 .. '!macros!null' @ 0 : 0; will stop at (end)

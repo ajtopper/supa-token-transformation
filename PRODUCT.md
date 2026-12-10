@@ -35,7 +35,7 @@ Unlike ad-hoc manual token swapping or system-locked polymorph macros, Supa Toke
 ## Brand Commitments
 
 - **Free Forever (MIT License):** Distributed free and open-source under [LICENSE.txt](./LICENSE.txt) with zero `"protected": true` DRM, paywalls, or telemetry.
-- **Tales of Dan Attribution Badge (Non-Intrusive):** Display a visible, non-aggressive badge/notice encouraging GMs to visit **Tales of Dan on Patreon** to subscribe and discover other modules—shown **only on the first load at login** and never nagging or repeatedly interrupting sessions. *(Open fact: exact Tales of Dan Patreon URL must be supplied before implementing the badge; do not fabricate.)*
+- **Tales of Dan Attribution Badge (Non-Intrusive):** Display a visible, non-aggressive badge/notice encouraging GMs to visit **Tales of Dan on Patreon** (`https://www.patreon.com/c/talesofdan`) to subscribe and discover other modules—shown **only on the first load at login** and never nagging or repeatedly interrupting sessions.
 - **Bilingual Parity:** Full English (`lang/en.json`) and Brazilian Portuguese (`lang/pt-BR.json`) localization with 100% key parity under `SUPA_TRANSFORM.*`.
 
 ## Evidence on Hand
@@ -43,7 +43,7 @@ Unlike ad-hoc manual token swapping or system-locked polymorph macros, Supa Toke
 - Product requirements & technical specification: [docs/PRD.md](./docs/PRD.md), [docs/TECH-SPEC.md](./docs/TECH-SPEC.md), [GLOSSARY.md](./GLOSSARY.md).
 - Verified Foundry system schemas: [docs/schemas/dnd5e.md](./docs/schemas/dnd5e.md), [docs/schemas/pf2e.md](./docs/schemas/pf2e.md), [docs/schemas/tormenta20.md](./docs/schemas/tormenta20.md).
 - Automated verification suite (`node --test tests/*.test.mjs`, `32/32` passing) and Tales of Dan deterministic audit (`0` errors, `0` warnings).
-- **Absences not to fabricate:** Exact Tales of Dan Patreon URL; live Foundry VTT v14 multiplayer screenshots/recordings; user testimonials or performance benchmarks.
+- **Absences not to fabricate:** Live Foundry VTT v14 multiplayer screenshots/recordings; user testimonials or performance benchmarks.
 
 ## Product Principles
 

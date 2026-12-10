@@ -1,5 +1,6 @@
 export const MODULE_ID = "supa-token-transformation";
 export const MODULE_TITLE = "Supa Token Transformation";
+export const PATREON_URL = "https://www.patreon.com/c/talesofdan";
 export const SCHEMA_VERSION = 1;
 export const MAX_STAGES = 10;
 export const MIN_STAGES = 1;
@@ -33,7 +34,8 @@ export const SETTINGS = Object.freeze({
   THEME: "theme",
   DISABLE_CAMERA_CHOREOGRAPHY: "disableCameraChoreography",
   DISABLE_VISUAL_VFX: "disableVisualVfx",
-  SFX_VOLUME_MULTIPLIER: "sfxVolumeMultiplier"
+  SFX_VOLUME_MULTIPLIER: "sfxVolumeMultiplier",
+  PATREON_WELCOME_SEEN: "patreonWelcomeSeen"
 });
 
 export const LINKED_SYNC_SCOPES = Object.freeze({

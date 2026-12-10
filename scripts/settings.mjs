@@ -275,6 +275,14 @@ export function registerModuleSettings(onThemeChange) {
     range: { min: 0.0, max: 1.0, step: 0.05 },
     default: 1.0
   });
+
+  // Hidden per-client flag ensuring the Tales of Dan Patreon invite shows strictly once at first login
+  settings.register(MODULE_ID, SETTINGS.PATREON_WELCOME_SEEN, {
+    scope: "client",
+    config: false,
+    type: Boolean,
+    default: false
+  });
 }
 
 /**

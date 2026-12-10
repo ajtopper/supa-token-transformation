@@ -201,6 +201,12 @@
       "MacroHookTitle": "Gancho Opcional de Macro ao Entrar",
       "MacroHookPlaceholder": "UUID da Macro (ex: Macro.xyz...)"
     },
+    "Patreon": {
+      "Title": "Supa Token Transformation é gratuito para sempre",
+      "Body": "Visite o Patreon Tales of Dan para se inscrever e acessar outros módulos para Foundry VTT v14.",
+      "VisitButton": "Visitar Patreon Tales of Dan",
+      "DismissButton": "Dispensar"
+    },
     "Choreography": {
       "EnabledBadge": "Ativo",
       "DisabledBadge": "Desligado",

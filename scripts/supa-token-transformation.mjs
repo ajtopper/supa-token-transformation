@@ -9,11 +9,14 @@ import { registerSceneControls } from "./ui/scene-controls.mjs";
 import { TransformationManagerApp } from "./ui/manager-app.mjs";
 import { handleRenderTokenHUD } from "./ui/token-hud.mjs";
 import { handleActorSheetHeaderControls, handleLegacyActorSheetHeaderButtons } from "./ui/actor-sheet-button.mjs";
+import { PatreonWelcomeBadge, maybeShowPatreonWelcomeBadge } from "./ui/patreon-badge.mjs";
 
 function applyThemeToOpenWindows(themeName) {
-  const app = globalThis.foundry?.applications?.instances?.get?.(TransformationManagerApp.APP_ID);
-  const root = app?.element?.querySelector?.(`.${MODULE_ID}`);
-  if (root) root.setAttribute("data-theme", themeName);
+  for (const appId of [TransformationManagerApp.APP_ID, PatreonWelcomeBadge.APP_ID]) {
+    const app = globalThis.foundry?.applications?.instances?.get?.(appId);
+    const root = app?.element?.querySelector?.(`.${MODULE_ID}`);
+    if (root) root.setAttribute("data-theme", themeName);
+  }
 }
 
 Hooks.once("init", () => {
@@ -40,7 +43,7 @@ Hooks.once("init", () => {
   });
 });
 
-Hooks.once("ready", () => {
+Hooks.once("ready", async () => {
   if (!globalThis.game?.user?.isGM) return;
 
   const seqActive = globalThis.game?.modules?.get?.("sequencer")?.active;
@@ -49,4 +52,6 @@ Hooks.once("ready", () => {
     log("Sequencer or socketlib is inactive; running in graceful degradation mode.", "warn");
     globalThis.ui?.notifications?.warn?.(localize("SUPA_TRANSFORM.Notifications.DependenciesMissing"));
   }
+
+  await maybeShowPatreonWelcomeBadge();
 });
