@@ -122,6 +122,62 @@
   .supa-token-transformation *::after {
     box-sizing: border-box;
   }
+
+  .supa-token-transformation ::selection {
+    background-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
+    color: var(--color-base-content);
+  }
+
+  .supa-token-transformation :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Browser surfaces: thin themed scrollbars & tabular numbers inside module panels */
+.supa-token-transformation .supa-actor-list,
+.supa-token-transformation .supa-editor-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--color-base-content) 24%, transparent) transparent;
+}
+
+.supa-token-transformation .supa-actor-list::-webkit-scrollbar,
+.supa-token-transformation .supa-editor-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.supa-token-transformation .supa-actor-list::-webkit-scrollbar-thumb,
+.supa-token-transformation .supa-editor-scroll::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  border-radius: 9999px;
+}
+
+.supa-token-transformation input[type="number"],
+.supa-token-transformation .supa-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Progressive disclosure summaries */
+.supa-token-transformation details.supa-disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.supa-token-transformation details.supa-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.supa-token-transformation details.supa-disclosure > summary .supa-chevron {
+  transition: transform 150ms ease;
+}
+
+.supa-token-transformation details.supa-disclosure[open] > summary .supa-chevron {
+  transform: rotate(90deg);
+}
+
+.supa-token-transformation .btn {
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
 }
 
 /* Scoped Foundry range and checkbox resets */

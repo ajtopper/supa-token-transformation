@@ -58,10 +58,20 @@ export async function handleRenderTokenHUD(hud, html) {
 
   const toggleBtn = wrapper.querySelector('[data-action="toggle-hud-popover"]');
   const popover = wrapper.querySelector(".supa-token-hud-popover");
+  const setOpen = (isOpen) => {
+    popover?.classList.toggle("hidden", !isOpen);
+    toggleBtn?.setAttribute("aria-expanded", String(isOpen));
+  };
+
   toggleBtn?.addEventListener("click", (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
-    popover?.classList.toggle("hidden");
+    const willOpen = popover?.classList.contains("hidden");
+    setOpen(Boolean(willOpen));
+  });
+
+  wrapper.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") setOpen(false);
   });
 
   const choreographyAdapter = createChoreographyAdapter();
@@ -72,7 +82,7 @@ export async function handleRenderTokenHUD(hud, html) {
       const profileId = btn.dataset.profileId;
       const stageIndex = Number(btn.dataset.stageIndex);
       await activateStage({ tokenDoc, profileId, stageIndex, choreographyAdapter });
-      popover?.classList.add("hidden");
+      setOpen(false);
     });
   });
 
@@ -80,7 +90,7 @@ export async function handleRenderTokenHUD(hud, html) {
     ev.preventDefault();
     ev.stopPropagation();
     await revertToBase({ tokenDoc, choreographyAdapter });
-    popover?.classList.add("hidden");
+    setOpen(false);
   });
 
   rightCol.appendChild(wrapper);

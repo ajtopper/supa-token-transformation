@@ -32,7 +32,12 @@ import {
   syncMacrosForProfile
 } from "../core/macros.mjs";
 
-const ApplicationV2 = globalThis.foundry?.applications?.api?.ApplicationV2 ?? class {};
+const ApplicationV2 =
+  globalThis.foundry?.applications?.api?.ApplicationV2
+  ?? class {
+    render() { return this; }
+    close() { return this; }
+  };
 const HandlebarsApplicationMixin =
   globalThis.foundry?.applications?.api?.HandlebarsApplicationMixin ?? ((Base) => Base);
 
@@ -62,6 +67,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     },
     actions: {
       setActorFilter: TransformationManagerApp.#onSetActorFilter,
+      resetFilters: TransformationManagerApp.#onResetFilters,
       selectActor: TransformationManagerApp.#onSelectActor,
       selectProfile: TransformationManagerApp.#onSelectProfile,
       newProfile: TransformationManagerApp.#onNewProfile,
@@ -86,7 +92,8 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       addEffectRule: TransformationManagerApp.#onAddEffectRule,
       removeEffectRule: TransformationManagerApp.#onRemoveEffectRule,
       applyPresetKey: TransformationManagerApp.#onApplyPresetKey,
-      browseFile: TransformationManagerApp.#onBrowseFile
+      browseFile: TransformationManagerApp.#onBrowseFile,
+      discardChanges: TransformationManagerApp.#onDiscardChanges
     }
   };
 
@@ -114,6 +121,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this._editingStageIndex = 1;
     this._activeTab = "visuals"; // "visuals" | "bonuses" | "choreography"
     this._draftProfile = null;
+    this._isDirty = false;
   }
 
   /**
@@ -158,6 +166,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this._selectedProfileId = target?.id ?? null;
     this._draftProfile = target ? validateAndNormalizeProfile(target) : null;
     this._editingStageIndex = this._draftProfile?.stages?.[0]?.index ?? 1;
+    this._isDirty = false;
   }
 
   async _resolveLiveTokenDoc(actor) {
@@ -253,6 +262,23 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       actors: filteredActors,
       selectedActor: selectedActor ? { id: selectedActor.id, name: selectedActor.name, img: selectedActor.img } : null,
       controlledTokenName: controlledToken?.name ?? null,
+      controlledTokenBadge: controlledToken
+        ? format("SUPA_TRANSFORM.Manager.ControlledTokenBadge", { name: controlledToken.name })
+        : null,
+      activeStageBadge: activeStageRef
+        ? format("SUPA_TRANSFORM.Manager.ActiveStageBadge", { index: activeStageRef.stageIndex })
+        : localize("SUPA_TRANSFORM.Manager.BaseStateBadge"),
+      hasActiveFilters: Boolean(
+        this._searchQuery || this._actorFilter !== "all" || this._folderFilter || this._typeFilter
+      ),
+      isDirty: this._isDirty,
+      hasDimensionsOverride: Boolean(
+        editingStage?.visuals?.width != null
+        || editingStage?.visuals?.height != null
+        || editingStage?.visuals?.scaleX != null
+        || editingStage?.visuals?.scaleY != null
+      ),
+      hasRingOverride: Boolean(editingStage?.visuals?.ring?.override),
       profiles: profiles.map((p) => ({
         id: p.id,
         name: p.name,
@@ -335,9 +361,17 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       this.render();
     });
 
-    // Keep draft synchronized with inline field edits before saving or switching tabs
+    // Keep draft synchronized with inline field edits and surface dirty indicator
     root.querySelectorAll("[data-stage-field]").forEach((el) => {
-      el.addEventListener("change", () => this._captureFormIntoDraft());
+      el.addEventListener("input", () => {
+        this._isDirty = true;
+        const badge = root.querySelector("[data-dirty-indicator]");
+        if (badge) badge.dataset.dirty = "true";
+      });
+      el.addEventListener("change", () => {
+        this._isDirty = true;
+        this._captureFormIntoDraft();
+      });
     });
   }
 
@@ -383,6 +417,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
 
     await saveActorProfiles(actor, existing);
     this._draftProfile = normalized;
+    this._isDirty = false;
 
     if (getSetting(SETTINGS.AUTO_GENERATE_MACROS, false)) {
       const macroMode = getSetting(SETTINGS.AUTO_GENERATE_MACRO_MODE, "per_stage");
@@ -401,6 +436,21 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
 
   static #onSetActorFilter(_ev, target) {
     this._actorFilter = target.dataset.value || "all";
+    this.render();
+  }
+
+  static #onResetFilters() {
+    this._searchQuery = "";
+    this._actorFilter = "all";
+    this._folderFilter = "";
+    this._typeFilter = "";
+    this.render();
+  }
+
+  static #onDiscardChanges() {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    if (!actor) return;
+    this._syncDraftFromActor(actor, this._selectedProfileId);
     this.render();
   }
 
@@ -673,6 +723,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     const nextIdx = this._draftProfile.stages.length + 1;
     this._draftProfile.stages.push(createDefaultStage(nextIdx));
     this._editingStageIndex = nextIdx;
+    this._isDirty = true;
     this.render();
   }
 
@@ -684,6 +735,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     const nextIdx = this._draftProfile.stages.length + 1;
     this._draftProfile.stages.push(cloneStageForAppend(src, nextIdx));
     this._editingStageIndex = nextIdx;
+    this._isDirty = true;
     this.render();
   }
 
@@ -695,6 +747,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     [stages[i - 1], stages[i]] = [stages[i], stages[i - 1]];
     stages.forEach((s, idx) => { s.index = idx + 1; });
     this._editingStageIndex = i;
+    this._isDirty = true;
     this.render();
   }
 
@@ -706,6 +759,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     [stages[i], stages[i + 1]] = [stages[i + 1], stages[i]];
     stages.forEach((s, idx) => { s.index = idx + 1; });
     this._editingStageIndex = i + 2;
+    this._isDirty = true;
     this.render();
   }
 
@@ -716,6 +770,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       .filter((s) => s.index !== this._editingStageIndex)
       .map((s, idx) => ({ ...s, index: idx + 1 }));
     this._editingStageIndex = Math.min(this._editingStageIndex, this._draftProfile.stages.length);
+    this._isDirty = true;
     this.render();
   }
 
@@ -735,6 +790,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       value: "0",
       priority: null
     });
+    this._isDirty = true;
     this.render();
   }
 
@@ -744,6 +800,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     const idx = Number(target.dataset.ruleIndex);
     if (!st || !Number.isInteger(idx)) return;
     st.bonuses.managedEffects.splice(idx, 1);
+    this._isDirty = true;
     this.render();
   }
 
@@ -757,6 +814,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       value: "+2",
       priority: null
     });
+    this._isDirty = true;
     this.render();
   }
 

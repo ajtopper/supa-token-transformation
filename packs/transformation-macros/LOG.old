@@ -1,9 +1,1 @@
-2026/12/08-20:12:13.067 89c0 Log #4: 0 ops saved to Table #8 OK
-2026/12/08-20:12:13.068 89c0 Archiving C:\Users\ajtop\OneDrive\Documents\foundry-vtt-dev\Data\modules\supa-token-transformation\packs\transformation-macros/000004.log: OK
-2026/12/08-20:12:13.075 89c0 Log #7: 7 ops saved to Table #9 OK
-2026/12/08-20:12:13.075 89c0 Archiving C:\Users\ajtop\OneDrive\Documents\foundry-vtt-dev\Data\modules\supa-token-transformation\packs\transformation-macros/000007.log: OK
-2026/12/08-20:12:13.076 89c0 Table #5: 7 entries OK
-2026/12/08-20:12:13.076 89c0 Table #9: 7 entries OK
-2026/12/08-20:12:13.077 89c0 Archiving C:\Users\ajtop\OneDrive\Documents\foundry-vtt-dev\Data\modules\supa-token-transformation\packs\transformation-macros/MANIFEST-000002: OK
-2026/12/08-20:12:13.078 89c0 Archiving C:\Users\ajtop\OneDrive\Documents\foundry-vtt-dev\Data\modules\supa-token-transformation\packs\transformation-macros/MANIFEST-000006: OK
-2026/12/08-20:12:13.081 89c0 **** Repaired leveldb C:\Users\ajtop\OneDrive\Documents\foundry-vtt-dev\Data\modules\supa-token-transformation\packs\transformation-macros; recovered 2 files; 1631 bytes. Some data may have been lost. ****
+2026/12/08-20:12:13.090 89c0 Delete type=3 #1
