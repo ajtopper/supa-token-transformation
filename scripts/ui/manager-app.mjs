@@ -41,6 +41,31 @@ const ApplicationV2 =
 const HandlebarsApplicationMixin =
   globalThis.foundry?.applications?.api?.HandlebarsApplicationMixin ?? ((Base) => Base);
 
+function escapeHtml(value) {
+  const str = String(value ?? "");
+  if (globalThis.foundry?.utils?.escapeHTML) return globalThis.foundry.utils.escapeHTML(str);
+  return str
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function formatProfileCount(count) {
+  return count === 1
+    ? format("SUPA_TRANSFORM.Manager.ProfileCountSingle", { count })
+    : format("SUPA_TRANSFORM.Manager.ProfileCountPlural", { count });
+}
+
+function formatStagePillText(stage) {
+  const index = Number(stage?.index) || 1;
+  const label = String(stage?.label ?? "").trim();
+  if (!label) return `Stage ${index}`;
+  if (label.toLowerCase() === `stage ${index}`) return label;
+  return `${index} · ${label}`;
+}
+
 /**
  * Main Scene Controls Manager & 1-Click Live Combat Window (Variant A).
  */
@@ -72,6 +97,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       selectProfile: TransformationManagerApp.#onSelectProfile,
       newProfile: TransformationManagerApp.#onNewProfile,
       renameProfile: TransformationManagerApp.#onRenameProfile,
+      duplicateProfile: TransformationManagerApp.#onDuplicateProfile,
       deleteProfile: TransformationManagerApp.#onDeleteProfile,
       copyProfile: TransformationManagerApp.#onCopyProfile,
       exportJson: TransformationManagerApp.#onExportJson,
@@ -201,13 +227,18 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       .map((a) => {
         const profiles = getActorProfiles(a);
         const state = getRuntimeState(a);
+        const profileCountLabel = formatProfileCount(profiles.length);
+        const metaParts = [a.folder?.name, a.type].filter(Boolean);
+        const metaLabel = metaParts.join(" · ");
         return {
           id: a.id,
           name: a.name,
+          nameLower: (a.name ?? "").toLowerCase(),
           img: a.img,
           type: a.type,
           folderName: a.folder?.name ?? "",
-          profileCountLabel: format("SUPA_TRANSFORM.Manager.ProfileCount", { count: profiles.length }),
+          profileCountLabel,
+          profileSubtitle: metaLabel ? `${profileCountLabel} · ${metaLabel}` : profileCountLabel,
           hasProfiles: profiles.length > 0,
           isSelected: a.id === this._selectedActorId,
           activeBadge: state?.activeStage
@@ -286,12 +317,17 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       })),
       activeProfile,
       isBaseActive: !activeStageRef,
-      combatStages: (activeProfile?.stages ?? []).map((s) => ({
-        index: s.index,
-        label: s.label,
-        isActive: activeStageRef?.profileId === activeProfile?.id && activeStageRef?.stageIndex === s.index,
-        isEditing: editingStage?.index === s.index
-      })),
+      combatStages: (activeProfile?.stages ?? []).map((s, _i, arr) => {
+        const pillText = formatStagePillText(s);
+        return {
+          index: s.index,
+          label: s.label,
+          pillText,
+          triggerText: arr.length <= 4 ? pillText : String(s.index),
+          isActive: activeStageRef?.profileId === activeProfile?.id && activeStageRef?.stageIndex === s.index,
+          isEditing: editingStage?.index === s.index
+        };
+      }),
       canAddStage: Boolean(activeProfile && activeProfile.stages.length < MAX_STAGES),
       canDeleteStage: Boolean(activeProfile && activeProfile.stages.length > 1),
       editingStage,
@@ -304,8 +340,11 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
         { value: NAME_MODES.REPLACE, label: localize("SUPA_TRANSFORM.Stage.NameModeReplace") },
         { value: NAME_MODES.PREFIX_SUFFIX, label: localize("SUPA_TRANSFORM.Stage.NameModePrefixSuffix") }
       ],
+      isNamingKeepMode: !editingStage?.naming?.mode || editingStage.naming.mode === NAME_MODES.KEEP,
       showFullNameInput: editingStage?.naming?.mode === NAME_MODES.REPLACE,
       showPrefixSuffixInputs: editingStage?.naming?.mode === NAME_MODES.PREFIX_SUFFIX,
+      sfxVolumePct: `${Math.round((Number(editingStage?.choreography?.audio?.sfxVolume ?? 0.8) || 0) * 100)}%`,
+      ambientVolumePct: `${Math.round((Number(editingStage?.choreography?.audio?.ambientVolume ?? 0.5) || 0) * 100)}%`,
       changeModes: [
         { value: "add", label: "ADD" },
         { value: "override", label: "OVERRIDE" },
@@ -345,10 +384,43 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     const root = this.element;
     if (!root?.querySelector) return;
 
+    if (!root.dataset.supaRootBound) {
+      root.dataset.supaRootBound = "1";
+      root.addEventListener("keydown", (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key?.toLowerCase() === "s") {
+          ev.preventDefault();
+          TransformationManagerApp.#onSubmit.call(this, ev);
+        } else if (ev.key === "Escape") {
+          root.querySelectorAll("details.supa-actions-dropdown[open]").forEach((d) => {
+            d.open = false;
+          });
+        }
+      });
+      root.addEventListener("click", (ev) => {
+        root.querySelectorAll("details.supa-actions-dropdown[open]").forEach((dropdown) => {
+          if (!dropdown.contains(ev.target) || ev.target.closest?.(".supa-actions-menu button")) {
+            dropdown.open = false;
+          }
+        });
+      });
+    }
+
     const searchInput = root.querySelector('[data-filter="search"]');
     searchInput?.addEventListener("input", (ev) => {
       this._searchQuery = ev.target.value;
-      this.render();
+      const query = this._searchQuery.trim().toLowerCase();
+      let visibleCount = 0;
+      root.querySelectorAll(".supa-actor-list [data-actor-id]").forEach((row) => {
+        const nameLower = row.dataset.actorName ?? row.textContent?.toLowerCase() ?? "";
+        const match = !query || nameLower.includes(query);
+        row.hidden = !match;
+        if (match) visibleCount++;
+      });
+      const emptyState = root.querySelector("[data-empty-search-state]");
+      if (emptyState) {
+        emptyState.classList.toggle("hidden", visibleCount > 0);
+        emptyState.classList.toggle("flex", visibleCount === 0);
+      }
     });
 
     root.querySelector('[data-filter="folder"]')?.addEventListener("change", (ev) => {
@@ -361,18 +433,102 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       this.render();
     });
 
-    // Keep draft synchronized with inline field edits and surface dirty indicator
+    const markDirtyUi = () => {
+      this._isDirty = true;
+      const footer = root.querySelector("[data-dirty-indicator]");
+      if (footer) footer.dataset.dirty = "true";
+    };
+
+    // Keep draft synchronized with inline field edits and surface dirty indicator immediately
     root.querySelectorAll("[data-stage-field]").forEach((el) => {
       el.addEventListener("input", () => {
-        this._isDirty = true;
-        const badge = root.querySelector("[data-dirty-indicator]");
-        if (badge) badge.dataset.dirty = "true";
+        markDirtyUi();
+        if (el.name === "stage.label") {
+          const previewLabel = root.querySelector("[data-stage-preview-label]");
+          if (previewLabel) previewLabel.textContent = el.value.trim() || `Stage ${this._editingStageIndex}`;
+        }
+        if (el.matches?.("[data-volume-slider]")) {
+          const pct = `${Math.round((Number(el.value) || 0) * 100)}%`;
+          el.setAttribute("aria-valuetext", pct);
+          const readout = root.querySelector(`[data-volume-readout="${el.name}"]`);
+          if (readout) readout.textContent = pct;
+        }
       });
+
       el.addEventListener("change", () => {
-        this._isDirty = true;
+        markDirtyUi();
+        if (el.matches?.("[data-toggle-section]")) {
+          const key = el.dataset.toggleSection;
+          const body = root.querySelector(`[data-toggle-body="${key}"]`);
+          body?.classList.toggle("hidden", !el.checked);
+          const badge = root.querySelector(`[data-toggle-badge="${key}"]`);
+          if (badge) {
+            badge.textContent = el.checked
+              ? localize("SUPA_TRANSFORM.Choreography.EnabledBadge")
+              : localize("SUPA_TRANSFORM.Choreography.DisabledBadge");
+            badge.classList.toggle("badge-secondary", el.checked);
+            badge.classList.toggle("badge-outline", !el.checked);
+          }
+        }
+        if (el.name === "stage.visuals.tokenImg" || el.name === "stage.visuals.actorImg") {
+          const nextSrc = el.value.trim();
+          const thumb = root.querySelector(`[data-field-thumb="${el.name}"]`);
+          if (thumb && nextSrc) thumb.src = nextSrc;
+          const previewImg = root.querySelector(`[data-stage-preview-img="${el.name}"]`);
+          if (previewImg) {
+            previewImg.src = nextSrc || previewImg.dataset.baseSrc || "";
+            previewImg.classList.toggle("opacity-60", !nextSrc);
+          }
+        }
         this._captureFormIntoDraft();
       });
     });
+  }
+
+  async _confirmLeaveDirty(mode = "switch") {
+    if (!this._isDirty) return true;
+    const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+    if (!DialogV2?.wait) return true;
+
+    const name = escapeHtml(this._draftProfile?.name ?? "");
+    const contentKey = mode === "trigger"
+      ? "SUPA_TRANSFORM.Dialogs.UnsavedGuardTriggerContent"
+      : "SUPA_TRANSFORM.Dialogs.UnsavedGuardSwitchContent";
+
+    const choice = await DialogV2.wait({
+      window: { title: localize("SUPA_TRANSFORM.Dialogs.UnsavedGuardTitle") },
+      classes: [MODULE_ID],
+      content: `<p class="p-2 text-sm">${format(contentKey, { name })}</p>`,
+      buttons: [
+        {
+          action: "save",
+          label: localize("SUPA_TRANSFORM.Dialogs.SaveAndContinue"),
+          default: true,
+          callback: () => "save"
+        },
+        {
+          action: "discard",
+          label: localize("SUPA_TRANSFORM.Dialogs.DiscardAndContinue"),
+          callback: () => "discard"
+        },
+        {
+          action: "cancel",
+          label: localize("SUPA_TRANSFORM.Dialogs.Cancel"),
+          callback: () => "cancel"
+        }
+      ],
+      rejectClose: false
+    });
+
+    if (choice === "save") {
+      await TransformationManagerApp.#onSubmit.call(this);
+      return true;
+    }
+    if (choice === "discard") {
+      this._isDirty = false;
+      return true;
+    }
+    return false;
   }
 
   _captureFormIntoDraft() {
@@ -454,7 +610,9 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this.render();
   }
 
-  static #onSelectActor(_ev, target) {
+  static async #onSelectActor(_ev, target) {
+    if (target.dataset.actorId === this._selectedActorId) return;
+    if (!(await this._confirmLeaveDirty("switch"))) return;
     const actor = globalThis.game?.actors?.get?.(target.dataset.actorId);
     if (!actor) return;
     this._selectedActorId = actor.id;
@@ -463,7 +621,9 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this.render();
   }
 
-  static #onSelectProfile(_ev, target) {
+  static async #onSelectProfile(_ev, target) {
+    if (target.dataset.profileId === this._selectedProfileId) return;
+    if (!(await this._confirmLeaveDirty("switch"))) return;
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
     if (!actor) return;
     this._syncDraftFromActor(actor, target.dataset.profileId);
@@ -471,6 +631,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
   }
 
   static async #onNewProfile() {
+    if (!(await this._confirmLeaveDirty("switch"))) return;
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
     if (!actor) return;
     const profiles = getActorProfiles(actor);
@@ -483,6 +644,22 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this.render();
   }
 
+  static async #onDuplicateProfile() {
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    if (!actor || !this._draftProfile) return;
+    this._captureFormIntoDraft();
+    const cloned = importProfileJson(exportProfileJson(this._draftProfile));
+    cloned.name = `${this._draftProfile.name} (Copy)`;
+    const profiles = getActorProfiles(actor);
+    profiles.push(cloned);
+    await saveActorProfiles(actor, profiles);
+    this._syncDraftFromActor(actor, cloned.id);
+    globalThis.ui?.notifications?.info?.(
+      format("SUPA_TRANSFORM.Notifications.ProfileDuplicated", { name: cloned.name })
+    );
+    this.render();
+  }
+
   static async #onRenameProfile() {
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
     const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
@@ -492,7 +669,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     const result = await DialogV2.wait({
       window: { title: localize("SUPA_TRANSFORM.Manager.RenameProfile") },
       classes: [MODULE_ID],
-      content: `<div class="p-2"><input type="text" name="profileName" class="input input-bordered w-full" value="${this._draftProfile.name}" /></div>`,
+      content: `<div class="p-2"><input type="text" name="profileName" class="input w-full" value="${escapeHtml(this._draftProfile.name)}" /></div>`,
       buttons: [
         {
           action: "save",
@@ -523,7 +700,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       ? await DialogV2.confirm({
           window: { title: localize("SUPA_TRANSFORM.Dialogs.DeleteProfileTitle") },
           classes: [MODULE_ID],
-          content: `<p class="p-2 text-sm">${format("SUPA_TRANSFORM.Dialogs.DeleteProfileContent", { name: this._draftProfile.name })}</p>`,
+          content: `<p class="p-2 text-sm">${escapeHtml(format("SUPA_TRANSFORM.Dialogs.DeleteProfileContent", { name: this._draftProfile.name }))}</p>`,
           yes: { label: localize("SUPA_TRANSFORM.Dialogs.Confirm"), default: true },
           no: { label: localize("SUPA_TRANSFORM.Dialogs.Cancel") },
           rejectClose: false
@@ -540,7 +717,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       const delMacros = await DialogV2.confirm({
         window: { title: localize("SUPA_TRANSFORM.Macros.CleanupTitle") },
         classes: [MODULE_ID],
-        content: `<p class="p-2 text-sm">${format("SUPA_TRANSFORM.Macros.CleanupContent", { count: linked.length, target: this._draftProfile.name })}</p>`,
+        content: `<p class="p-2 text-sm">${escapeHtml(format("SUPA_TRANSFORM.Macros.CleanupContent", { count: linked.length, target: this._draftProfile.name }))}</p>`,
         yes: { label: localize("SUPA_TRANSFORM.Macros.CleanupConfirm"), default: true },
         no: { label: localize("SUPA_TRANSFORM.Macros.CleanupKeep") },
         rejectClose: false
@@ -558,11 +735,13 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     const actors = (globalThis.game?.actors?.contents ?? []).filter((a) => a.id !== this._selectedActorId);
     if (!DialogV2?.wait || actors.length === 0) return;
 
-    const optionsHtml = actors.map((a) => `<option value="${a.id}">${a.name}</option>`).join("");
+    const optionsHtml = actors
+      .map((a) => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`)
+      .join("");
     const targetActorId = await DialogV2.wait({
       window: { title: localize("SUPA_TRANSFORM.Dialogs.CopyProfileTitle") },
       classes: [MODULE_ID],
-      content: `<div class="p-2"><label class="text-xs font-semibold">${localize("SUPA_TRANSFORM.Dialogs.CopyProfileTarget")}</label><select name="targetActorId" class="select select-bordered w-full mt-1">${optionsHtml}</select></div>`,
+      content: `<div class="p-2"><label class="text-xs font-semibold">${escapeHtml(localize("SUPA_TRANSFORM.Dialogs.CopyProfileTarget"))}</label><select name="targetActorId" class="select w-full mt-1">${optionsHtml}</select></div>`,
       buttons: [
         {
           action: "copy",
@@ -599,7 +778,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     await DialogV2?.wait?.({
       window: { title: localize("SUPA_TRANSFORM.Manager.ExportJson") },
       classes: [MODULE_ID],
-      content: `<textarea class="textarea textarea-bordered w-full h-56 font-mono text-xs" readonly>${json}</textarea>`,
+      content: `<textarea class="textarea w-full h-56 font-mono text-xs" readonly>${escapeHtml(json)}</textarea>`,
       buttons: [{ action: "ok", label: localize("SUPA_TRANSFORM.Dialogs.Confirm"), default: true }]
     });
   }
@@ -612,7 +791,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     const raw = await DialogV2.wait({
       window: { title: localize("SUPA_TRANSFORM.Dialogs.ImportJsonTitle") },
       classes: [MODULE_ID],
-      content: `<div class="p-2"><textarea name="jsonInput" class="textarea textarea-bordered w-full h-48 font-mono text-xs" placeholder="${localize("SUPA_TRANSFORM.Dialogs.ImportJsonPlaceholder")}"></textarea></div>`,
+      content: `<div class="p-2"><textarea name="jsonInput" class="textarea w-full h-48 font-mono text-xs" placeholder="${escapeHtml(localize("SUPA_TRANSFORM.Dialogs.ImportJsonPlaceholder"))}"></textarea></div>`,
       buttons: [
         {
           action: "import",
@@ -649,7 +828,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     const mode = await DialogV2.wait({
       window: { title: localize("SUPA_TRANSFORM.Macros.ModePromptTitle") },
       classes: [MODULE_ID],
-      content: `<p class="p-2 text-sm">${format("SUPA_TRANSFORM.Macros.ModePromptContent", { profile: this._draftProfile.name })}</p>`,
+      content: `<p class="p-2 text-sm">${escapeHtml(format("SUPA_TRANSFORM.Macros.ModePromptContent", { profile: this._draftProfile.name }))}</p>`,
       buttons: [
         { action: "single", label: localize("SUPA_TRANSFORM.Macros.GenerateSingle"), callback: () => "single" },
         {
@@ -675,6 +854,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
   }
 
   static async #onActivateStage(_ev, target) {
+    if (!(await this._confirmLeaveDirty("trigger"))) return;
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
     const tokenDoc = await this._resolveLiveTokenDoc(actor);
     if (!tokenDoc || !this._draftProfile) return;
@@ -688,6 +868,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
   }
 
   static async #onNextStage() {
+    if (!(await this._confirmLeaveDirty("trigger"))) return;
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
     const tokenDoc = await this._resolveLiveTokenDoc(actor);
     if (!tokenDoc) return;
@@ -696,6 +877,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
   }
 
   static async #onPreviousStage() {
+    if (!(await this._confirmLeaveDirty("trigger"))) return;
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
     const tokenDoc = await this._resolveLiveTokenDoc(actor);
     if (!tokenDoc) return;
@@ -704,6 +886,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
   }
 
   static async #onRevertBase() {
+    if (!(await this._confirmLeaveDirty("trigger"))) return;
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
     const tokenDoc = await this._resolveLiveTokenDoc(actor);
     if (!tokenDoc) return;
@@ -763,9 +946,23 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this.render();
   }
 
-  static #onDeleteStage() {
+  static async #onDeleteStage() {
     if (!this._draftProfile || this._draftProfile.stages.length <= 1) return;
     this._captureFormIntoDraft();
+    const targetStage = this._draftProfile.stages.find((s) => s.index === this._editingStageIndex);
+    const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
+    const confirmed = DialogV2?.confirm
+      ? await DialogV2.confirm({
+          window: { title: localize("SUPA_TRANSFORM.Dialogs.DeleteStageTitle") },
+          classes: [MODULE_ID],
+          content: `<p class="p-2 text-sm">${escapeHtml(format("SUPA_TRANSFORM.Dialogs.DeleteStageContent", { index: this._editingStageIndex, name: targetStage?.label ?? "" }))}</p>`,
+          yes: { label: localize("SUPA_TRANSFORM.Dialogs.Confirm"), default: true },
+          no: { label: localize("SUPA_TRANSFORM.Dialogs.Cancel") },
+          rejectClose: false
+        })
+      : true;
+    if (!confirmed) return;
+
     this._draftProfile.stages = this._draftProfile.stages
       .filter((s) => s.index !== this._editingStageIndex)
       .map((s, idx) => ({ ...s, index: idx + 1 }));

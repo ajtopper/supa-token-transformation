@@ -1,14 +1,14 @@
-2026/12/09-21:37:17.442 12b78 Recovering log #20
-2026/12/09-21:37:17.634 12b78 Delete type=0 #20
-2026/12/09-21:37:17.635 12b78 Delete type=3 #18
-2026/12/09-21:42:41.160 17688 Level-0 table #26: started
-2026/12/09-21:42:41.168 17688 Level-0 table #26: 953 bytes OK
-2026/12/09-21:42:41.169 17688 Delete type=0 #24
-2026/12/09-21:42:41.170 17688 Manual compaction at level-0 from '!macros!SupaMacroNextStg1' @ 72057594037927935 : 1 .. '!macros!null' @ 0 : 0; will stop at '!macros!null' @ 36 : 1
-2026/12/09-21:42:41.170 17688 Compacting 1@0 + 1@1 files
-2026/12/09-21:42:41.178 17688 Generated table #27@0: 1 keys, 622 bytes
-2026/12/09-21:42:41.178 17688 Compacted 1@0 + 1@1 files => 622 bytes
-2026/12/09-21:42:41.180 17688 compacted to: files[ 0 2 0 0 0 0 0 ]
-2026/12/09-21:42:41.180 17688 Delete type=2 #22
-2026/12/09-21:42:41.180 17688 Delete type=2 #26
-2026/12/09-21:42:41.182 17688 Manual compaction at level-0 from '!macros!null' @ 36 : 1 .. '!macros!null' @ 0 : 0; will stop at (end)
+2026/12/11-14:51:46.169 1ed34 Recovering log #33
+2026/12/11-14:51:46.173 1ed34 Delete type=0 #33
+2026/12/11-14:51:46.173 1ed34 Delete type=3 #30
+2026/12/11-15:10:43.081 1d128 Level-0 table #39: started
+2026/12/11-15:10:43.091 1d128 Level-0 table #39: 1776 bytes OK
+2026/12/11-15:10:43.091 1d128 Delete type=0 #37
+2026/12/11-15:10:43.093 1d128 Manual compaction at level-0 from '!macros!SupaMacroNextStg1' @ 72057594037927935 : 1 .. '!macros!null' @ 0 : 0; will stop at '!macros!null' @ 57 : 1
+2026/12/11-15:10:43.093 1d128 Compacting 1@0 + 1@1 files
+2026/12/11-15:10:43.099 1d128 Generated table #40@0: 1 keys, 622 bytes
+2026/12/11-15:10:43.099 1d128 Compacted 1@0 + 1@1 files => 622 bytes
+2026/12/11-15:10:43.100 1d128 compacted to: files[ 0 2 0 0 0 0 0 ]
+2026/12/11-15:10:43.100 1d128 Delete type=2 #35
+2026/12/11-15:10:43.100 1d128 Delete type=2 #39
+2026/12/11-15:10:43.109 1d128 Manual compaction at level-0 from '!macros!null' @ 57 : 1 .. '!macros!null' @ 0 : 0; will stop at (end)

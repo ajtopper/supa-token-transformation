@@ -22,8 +22,8 @@
   --color-base-content: oklch(91.5% 0.012 255);
   --color-primary: oklch(76.5% 0.168 72);
   --color-primary-content: oklch(18% 0.02 60);
-  --color-secondary: oklch(64% 0.185 255);
-  --color-secondary-content: oklch(98% 0.01 255);
+  --color-secondary: oklch(50% 0.185 255);
+  --color-secondary-content: oklch(98% 0.008 255);
   --color-accent: oklch(72% 0.175 162);
   --color-accent-content: oklch(16% 0.03 162);
   --color-neutral: oklch(26% 0.018 260);
@@ -54,10 +54,10 @@
   --color-base-200: oklch(24.5% 0.038 50);
   --color-base-300: oklch(32% 0.044 50);
   --color-base-content: oklch(92% 0.035 55);
-  --color-primary: oklch(83% 0.12 75);
-  --color-primary-content: oklch(22% 0.06 50);
-  --color-secondary: oklch(74% 0.13 42);
-  --color-secondary-content: oklch(20% 0.04 42);
+  --color-primary: oklch(83% 0.125 75);
+  --color-primary-content: oklch(20% 0.05 50);
+  --color-secondary: oklch(56% 0.085 215);
+  --color-secondary-content: oklch(97% 0.01 215);
   --color-accent: oklch(75% 0.17 68);
   --color-accent-content: oklch(22% 0.06 50);
   --color-neutral: oklch(28% 0.042 50);
@@ -97,8 +97,8 @@
     --color-base-content: oklch(91.5% 0.012 255);
     --color-primary: oklch(76.5% 0.168 72);
     --color-primary-content: oklch(18% 0.02 60);
-    --color-secondary: oklch(64% 0.185 255);
-    --color-secondary-content: oklch(98% 0.01 255);
+    --color-secondary: oklch(50% 0.185 255);
+    --color-secondary-content: oklch(98% 0.008 255);
     --color-accent: oklch(72% 0.175 162);
     --color-accent-content: oklch(16% 0.03 162);
     --color-neutral: oklch(26% 0.018 260);
@@ -182,6 +182,78 @@
 
 .supa-token-transformation .btn {
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+
+/* Crisp field contrast for DaisyUI 5 inputs, selects, and textareas */
+.supa-token-transformation .input,
+.supa-token-transformation .select,
+.supa-token-transformation .textarea {
+  background-color: var(--color-base-100);
+  border-color: color-mix(in oklab, var(--color-base-content) 26%, transparent);
+}
+
+.supa-token-transformation .input:focus,
+.supa-token-transformation .select:focus,
+.supa-token-transformation .textarea:focus {
+  border-color: var(--color-primary);
+}
+
+/* Underline editor tabs (keeps Rare Amber btn-primary reserved for live combat & dirty save) */
+.supa-token-transformation .supa-tab-btn {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: color-mix(in oklab, var(--color-base-content) 74%, transparent);
+  padding: 0.375rem 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.supa-token-transformation .supa-tab-btn:hover {
+  color: var(--color-base-content);
+}
+
+.supa-token-transformation .supa-tab-btn.supa-tab-active {
+  color: var(--color-base-content);
+  font-weight: 700;
+  border-bottom-color: var(--color-primary);
+}
+
+/* Reactive dirty-state footer driven directly by [data-dirty] attribute */
+.supa-token-transformation .supa-footer[data-dirty="false"] .supa-dirty-only {
+  display: none;
+}
+
+.supa-token-transformation .supa-footer[data-dirty="true"] .supa-clean-only {
+  display: none;
+}
+
+.supa-token-transformation .supa-footer[data-dirty="true"] .supa-save-btn {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-content);
+  font-weight: 700;
+}
+
+/* Consolidated Actions dropdown */
+.supa-token-transformation details.supa-actions-dropdown > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.supa-token-transformation details.supa-actions-dropdown > summary::-webkit-details-marker {
+  display: none;
+}
+
+.supa-token-transformation details.supa-actions-dropdown[open] .supa-actions-menu {
+  display: flex;
 }
 
 /* Scoped Foundry range and checkbox resets */
@@ -269,6 +341,11 @@
   min-width: 220px;
   max-width: 280px;
   z-index: 80;
+}
+
+.supa-token-hud-popover.supa-hud-flip-left {
+  left: auto;
+  right: calc(100% + 8px);
 }
 
 /* Welcome window inherits standard ApplicationV2 framing & centering */

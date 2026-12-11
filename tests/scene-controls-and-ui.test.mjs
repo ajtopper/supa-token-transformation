@@ -37,7 +37,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { MockActor } from "./helpers/foundry-mock.mjs";
 import { createDefaultProfile } from "../scripts/core/schema.mjs";
-import { saveActorProfiles } from "../scripts/core/state-store.mjs";
+import { getActorProfiles, saveActorProfiles } from "../scripts/core/state-store.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -81,4 +81,69 @@ test("every icon-only button in templates carries an aria-label", () => {
       }
     }
   }
+});
+
+test("TransformationManagerApp guards dirty edits on Actor switch, duplicates profile on same Actor, and confirms stage deletion", async () => {
+  const env = setupFoundryMock();
+  const actorA = new MockActor({ id: "boss-a", name: 'Boss "Alpha"', type: "npc" });
+  const actorB = new MockActor({ id: "boss-b", name: "Boss Beta", type: "npc" });
+  const profile = createDefaultProfile({ name: "Form 1" });
+  await saveActorProfiles(actorA, [profile]);
+  env.actors.push(actorA, actorB);
+
+  const app = TransformationManagerApp.openForActor(actorA);
+  app._draftProfile.stages[0].label = "Edited Hybrid";
+  app._isDirty = true;
+
+  // Cancel switching actor while dirty -> keeps actorA and unsaved edits
+  globalThis.foundry.applications.api.DialogV2 = {
+    wait: async () => "cancel",
+    confirm: async () => false
+  };
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.selectActor.call(app, null, { dataset: { actorId: "boss-b" } });
+  assert.equal(app._selectedActorId, "boss-a");
+  assert.equal(app._isDirty, true);
+  assert.equal(app._draftProfile.stages[0].label, "Edited Hybrid");
+
+  // Delete stage cancelled via DialogV2.confirm -> keeps all 3 stages
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.deleteStage.call(app);
+  assert.equal(app._draftProfile.stages.length, 3);
+
+  // Delete stage confirmed -> removes stage 1
+  globalThis.foundry.applications.api.DialogV2.confirm = async () => true;
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.deleteStage.call(app);
+  assert.equal(app._draftProfile.stages.length, 2);
+
+  // Discard and switch actor -> clears dirty and switches to actorB
+  globalThis.foundry.applications.api.DialogV2.wait = async () => "discard";
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.selectActor.call(app, null, { dataset: { actorId: "boss-b" } });
+  assert.equal(app._selectedActorId, "boss-b");
+  assert.equal(app._isDirty, false);
+
+  // Duplicate profile on same Actor
+  app._selectedActorId = "boss-a";
+  app._syncDraftFromActor(actorA, profile.id);
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.duplicateProfile.call(app);
+  assert.equal(getActorProfiles(actorA).length, 2);
+});
+
+test("Manager context uses clean pluralization, non-redundant stage pill labels, and semantic button hierarchy", async () => {
+  const env = setupFoundryMock();
+  const actor = new MockActor({ id: "boss-ctx", name: "Brannoc", type: "npc" });
+  const profile = createDefaultProfile({ name: "Curse" });
+  profile.stages[1].label = "Hybrid";
+  await saveActorProfiles(actor, [profile]);
+  env.actors.push(actor);
+
+  const app = TransformationManagerApp.openForActor(actor);
+  const ctx = await app._prepareContext();
+
+  assert.equal(ctx.actors[0].profileCountLabel, "1 profile");
+  assert.equal(ctx.combatStages[0].pillText, "Stage 1");
+  assert.equal(ctx.combatStages[1].pillText, "2 · Hybrid");
+
+  const sidebarHtml = fs.readFileSync(path.join(ROOT, "templates", "manager-sidebar.hbs"), "utf8");
+  const editorHtml = fs.readFileSync(path.join(ROOT, "templates", "manager-stage-editor.hbs"), "utf8");
+  assert.equal(sidebarHtml.includes("btn-primary"), false, "Sidebar filters must not use btn-primary");
+  assert.equal(editorHtml.includes("btn-primary"), false, "Editor tabs and stage rail must reserve btn-primary for dirty Save via CSS");
 });

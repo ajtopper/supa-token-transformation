@@ -19,17 +19,16 @@
     {{#each profiles}}
       <div class="flex flex-col gap-1">
         <div class="text-[11px] font-semibold opacity-80 truncate">{{name}}</div>
-        <div class="flex flex-wrap gap-1">
+        <div class="flex flex-col gap-1">
           {{#each stages}}
             <button
               type="button"
-              class="btn btn-xs supa-num {{#if isActive}}btn-primary{{else}}btn-outline{{/if}}"
+              class="btn btn-xs justify-start text-left supa-num {{#if isActive}}btn-primary{{else}}btn-outline{{/if}}"
               data-action="hud-activate-stage"
               data-profile-id="{{../id}}"
               data-stage-index="{{index}}"
-              data-tooltip="{{label}}"
             >
-              {{index}}
+              <span class="truncate">{{index}} · {{label}}</span>
             </button>
           {{/each}}
         </div>
