@@ -14,8 +14,12 @@ test("compiled CSS is clean of DaisyUI .tabs{ and .toggle{ core leaks and Tailwi
   assert.equal(/(^|[{}])\s*\.toggle\{/.test(css), false, "Built CSS must not emit global .toggle{ rule");
   assert.equal(/(^|[{}])\s*\.flex\{/.test(css), false, "Built CSS must scope .flex under .supa-token-transformation");
   assert.equal(/(^|[{}])\s*\.grid-cols-1\{/.test(css), false, "Built CSS must scope .grid-cols-1 under .supa-token-transformation");
-  assert.equal(/(^|[{}])\s*\.hidden\{/.test(css), false, "Built CSS must scope .hidden under .supa-token-transformation");
+  assert.equal(/(^|[{}])\s*\.hidden\{/.test(css), false, "Built CSS must not emit global .hidden{ rule");
   assert.ok(css.includes(".supa-token-transformation .flex{"), "Built CSS must include scoped .supa-token-transformation .flex");
+  assert.ok(
+    css.includes("::-webkit-slider-runnable-track") && css.includes("::-webkit-slider-thumb"),
+    "Built CSS must explicitly reset WebKit range track and thumb against foundry2.css"
+  );
 });
 
 test("templates use native Foundry data-tooltip and never DaisyUI .tooltip[data-tip]", () => {

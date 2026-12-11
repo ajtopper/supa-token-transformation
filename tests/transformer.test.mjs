@@ -90,3 +90,42 @@ test("linked token transformation syncs World Actor and all linked tokens in act
   assert.equal(tok1.texture.src, "tokens/boss.webp");
   assert.equal(tok2.texture.src, "tokens/boss.webp");
 });
+
+test("Dynamic Ring override applies Stage tokenImg as ring.subject.texture fallback and reverts cleanly", async () => {
+  const env = setupFoundryMock();
+  const actor = new MockActor({ id: "boss-ring", name: "Lycan", img: "portraits/lycan.webp" });
+  const tok = new MockTokenDocument({
+    id: "tok-ring",
+    name: "Lycan",
+    actorLink: false,
+    texture: { src: "tokens/human-square.jpg", scaleX: 1, scaleY: 1 },
+    ring: {
+      enabled: true,
+      colors: { ring: "#ffffff", background: "#000000" },
+      effects: 1,
+      subject: { texture: "tokens/human-square.jpg", scale: 1 }
+    }
+  }, actor);
+  env.mockScene.tokens.push(tok);
+
+  const profile = createDefaultProfile({ name: "Wolf Ring", stageCount: 2 });
+  profile.stages[0].visuals.tokenImg = "tokens/wolf-round.webp";
+  profile.stages[0].visuals.ring = {
+    override: true,
+    enabled: true,
+    ringColor: "#ff6600",
+    backgroundColor: "#1a0a00",
+    effects: null,
+    subjectTexture: null,
+    subjectScale: 1.1
+  };
+  await saveActorProfiles(actor, [profile]);
+
+  await activateStage({ tokenDoc: tok, profileId: profile.id, stageIndex: 1 });
+  assert.equal(tok.ring.enabled, true);
+  assert.equal(tok.ring.subject.texture, "tokens/wolf-round.webp", "Stage tokenImg must override stale base subjectTexture when blank");
+  assert.equal(tok.ring.subject.scale, 1.1);
+
+  await revertToBase({ tokenDoc: tok });
+  assert.equal(tok.ring.subject.texture, "tokens/human-square.jpg");
+});

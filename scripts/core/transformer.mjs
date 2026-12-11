@@ -110,7 +110,7 @@ function buildTokenUpdateFromStage(baseToken, stage) {
     update["ring.colors.ring"] = visuals.ring.ringColor ?? baseToken.ring.ringColor;
     update["ring.colors.background"] = visuals.ring.backgroundColor ?? baseToken.ring.backgroundColor;
     update["ring.effects"] = visuals.ring.effects ?? baseToken.ring.effects;
-    update["ring.subject.texture"] = visuals.ring.subjectTexture ?? baseToken.ring.subjectTexture;
+    update["ring.subject.texture"] = visuals.ring.subjectTexture ?? visuals.tokenImg ?? baseToken.ring.subjectTexture;
     update["ring.subject.scale"] = visuals.ring.subjectScale ?? baseToken.ring.subjectScale;
   } else {
     update["ring.enabled"] = baseToken.ring.enabled;

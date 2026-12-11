@@ -121,11 +121,8 @@
             </label>
             <div class="flex items-center gap-1.5">
               <div class="w-9 h-9 rounded border border-base-300 bg-base-200 flex items-center justify-center shrink-0 overflow-hidden">
-                {{#if editingStage.visuals.tokenImg}}
-                  <img src="{{editingStage.visuals.tokenImg}}" alt="{{editingStage.label}}" class="w-full h-full object-cover" data-field-thumb="stage.visuals.tokenImg" />
-                {{else}}
-                  <i class="fa-solid fa-chess-pawn text-xs opacity-50" aria-hidden="true"></i>
-                {{/if}}
+                <img src="{{editingStage.visuals.tokenImg}}" alt="{{editingStage.label}}" class="w-full h-full object-cover {{#unless editingStage.visuals.tokenImg}}hidden{{/unless}}" data-field-thumb="stage.visuals.tokenImg" />
+                <i class="fa-solid fa-chess-pawn text-xs opacity-50 {{#if editingStage.visuals.tokenImg}}hidden{{/if}}" data-field-placeholder="stage.visuals.tokenImg" aria-hidden="true"></i>
               </div>
               <input id="supa-stage-token-img" type="text" class="input input-sm flex-1 min-w-0" name="stage.visuals.tokenImg" data-stage-field value="{{editingStage.visuals.tokenImg}}" placeholder="{{localize 'SUPA_TRANSFORM.Stage.InheritsBasePlaceholder'}}" />
               <button
@@ -135,8 +132,20 @@
                 data-target-input="stage.visuals.tokenImg"
                 data-file-type="imagevideo"
                 data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                aria-label="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
               >
-                <i class="fa-solid fa-folder-open" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Stage.PickFileShort"}}
+                <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline shrink-0 {{#unless hasTokenizer2}}opacity-55{{/unless}}"
+                data-action="openTokenizer"
+                data-target-input="stage.visuals.tokenImg"
+                data-tokenizer-kind="token"
+                data-tooltip="{{#if hasTokenizer2}}{{localize 'SUPA_TRANSFORM.Stage.OpenTokenizer'}}{{else}}{{localize 'SUPA_TRANSFORM.Stage.TokenizerUnavailable'}}{{/if}}"
+                aria-label="{{localize 'SUPA_TRANSFORM.Stage.OpenTokenizer'}}"
+              >
+                <i class="fa-solid fa-user-circle" aria-hidden="true"></i>
               </button>
             </div>
           </div>
@@ -147,11 +156,8 @@
             </label>
             <div class="flex items-center gap-1.5">
               <div class="w-9 h-9 rounded-full border border-base-300 bg-base-200 flex items-center justify-center shrink-0 overflow-hidden">
-                {{#if editingStage.visuals.actorImg}}
-                  <img src="{{editingStage.visuals.actorImg}}" alt="{{editingStage.label}}" class="w-full h-full object-cover" data-field-thumb="stage.visuals.actorImg" />
-                {{else}}
-                  <i class="fa-solid fa-user text-xs opacity-50" aria-hidden="true"></i>
-                {{/if}}
+                <img src="{{editingStage.visuals.actorImg}}" alt="{{editingStage.label}}" class="w-full h-full object-cover {{#unless editingStage.visuals.actorImg}}hidden{{/unless}}" data-field-thumb="stage.visuals.actorImg" />
+                <i class="fa-solid fa-user text-xs opacity-50 {{#if editingStage.visuals.actorImg}}hidden{{/if}}" data-field-placeholder="stage.visuals.actorImg" aria-hidden="true"></i>
               </div>
               <input id="supa-stage-actor-img" type="text" class="input input-sm flex-1 min-w-0" name="stage.visuals.actorImg" data-stage-field value="{{editingStage.visuals.actorImg}}" placeholder="{{localize 'SUPA_TRANSFORM.Stage.InheritsBasePlaceholder'}}" />
               <button
@@ -161,8 +167,20 @@
                 data-target-input="stage.visuals.actorImg"
                 data-file-type="image"
                 data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                aria-label="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
               >
-                <i class="fa-solid fa-folder-open" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Stage.PickFileShort"}}
+                <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline shrink-0 {{#unless hasTokenizer2}}opacity-55{{/unless}}"
+                data-action="openTokenizer"
+                data-target-input="stage.visuals.actorImg"
+                data-tokenizer-kind="avatar"
+                data-tooltip="{{#if hasTokenizer2}}{{localize 'SUPA_TRANSFORM.Stage.OpenTokenizer'}}{{else}}{{localize 'SUPA_TRANSFORM.Stage.TokenizerUnavailable'}}{{/if}}"
+                aria-label="{{localize 'SUPA_TRANSFORM.Stage.OpenTokenizer'}}"
+              >
+                <i class="fa-solid fa-user-circle" aria-hidden="true"></i>
               </button>
             </div>
           </div>

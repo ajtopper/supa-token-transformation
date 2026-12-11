@@ -169,6 +169,8 @@
       "ActorAvatarTooltip": "Atualiza o retrato da ficha do Actor (img). Deixe em branco para preservar o Base State.",
       "PickFile": "Selecionar Arquivo",
       "PickFileShort": "Buscar",
+      "OpenTokenizer": "Criar no Tokenizer 2",
+      "TokenizerUnavailable": "Tokenizer 2 (módulo não ativo)",
       "InheritsBasePlaceholder": "Herda do Base State...",
       "PreviewBaseLabel": "Estado Base",
       "PreviewStageLabel": "Prévia do Stage",
@@ -313,6 +315,7 @@
       "DependenciesMissing": "Sequencer ou socketlib está inativo. Efeitos visuais ou câmera remota degradarão graciosamente.",
       "MacrosGenerated": "Gerada(s) {count} Macro(s) na pasta \"{folder}\".",
       "CompendiumMissing": "Compêndio de Macros não encontrado.",
+      "TokenizerMissing": "Ative o módulo Tokenizer 2 para usar o editor do Tokenizer.",
       "GmOnly": "Apenas o GM pode acionar transformações de token.",
       "TransformRollback": "A transformação encontrou um erro e foi revertida: {detail}"
     }

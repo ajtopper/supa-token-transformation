@@ -147,3 +147,45 @@ test("Manager context uses clean pluralization, non-redundant stage pill labels,
   assert.equal(sidebarHtml.includes("btn-primary"), false, "Sidebar filters must not use btn-primary");
   assert.equal(editorHtml.includes("btn-primary"), false, "Editor tabs and stage rail must reserve btn-primary for dirty Save via CSS");
 });
+
+test("TransformationManagerApp integrates with Tokenizer 2 standalone editor and warns gracefully when inactive", async () => {
+  const env = setupFoundryMock();
+  const actor = new MockActor({ id: "boss-tok", name: "Werewolf", img: "portraits/wolf.webp", type: "npc" });
+  const profile = createDefaultProfile({ name: "Moon" });
+  await saveActorProfiles(actor, [profile]);
+  env.actors.push(actor);
+
+  const app = TransformationManagerApp.openForActor(actor);
+
+  // Inactive Tokenizer 2 -> warns cleanly without crashing
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.openTokenizer.call(app, null, {
+    dataset: { tokenizerKind: "token" }
+  });
+  assert.equal(env.notifications.warn.length > 0, true);
+
+  // Active Tokenizer 2 -> invokes openEditorStandalone and populates stage paths
+  let capturedOpts = null;
+  globalThis.game.modules.set("tokenizer-2", {
+    active: true,
+    api: {
+      openEditorStandalone: async (opts) => {
+        capturedOpts = opts;
+        return {
+          tokenPath: "tokenizer/werewolf-token.webp",
+          avatarPath: "tokenizer/werewolf-avatar.webp"
+        };
+      }
+    }
+  });
+
+  const ctx = await app._prepareContext();
+  assert.equal(ctx.hasTokenizer2, true);
+
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.openTokenizer.call(app, null, {
+    dataset: { tokenizerKind: "token" }
+  });
+  assert.equal(capturedOpts.sourceImage, "portraits/wolf.webp");
+  assert.equal(app._draftProfile.stages[0].visuals.tokenImg, "tokenizer/werewolf-token.webp");
+  assert.equal(app._draftProfile.stages[0].visuals.actorImg, "tokenizer/werewolf-avatar.webp");
+  assert.equal(app._isDirty, true);
+});

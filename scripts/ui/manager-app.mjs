@@ -119,6 +119,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       removeEffectRule: TransformationManagerApp.#onRemoveEffectRule,
       applyPresetKey: TransformationManagerApp.#onApplyPresetKey,
       browseFile: TransformationManagerApp.#onBrowseFile,
+      openTokenizer: TransformationManagerApp.#onOpenTokenizer,
       discardChanges: TransformationManagerApp.#onDiscardChanges
     }
   };
@@ -345,6 +346,11 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       showPrefixSuffixInputs: editingStage?.naming?.mode === NAME_MODES.PREFIX_SUFFIX,
       sfxVolumePct: `${Math.round((Number(editingStage?.choreography?.audio?.sfxVolume ?? 0.8) || 0) * 100)}%`,
       ambientVolumePct: `${Math.round((Number(editingStage?.choreography?.audio?.ambientVolume ?? 0.5) || 0) * 100)}%`,
+      hasTokenizer2: Boolean(
+        globalThis.game?.modules?.get?.("tokenizer-2")?.active
+        && (globalThis.game?.modules?.get?.("tokenizer-2")?.api?.openEditorStandalone
+          || globalThis.Tokenizer2?.openEditorStandalone)
+      ),
       changeModes: [
         { value: "add", label: "ADD" },
         { value: "override", label: "OVERRIDE" },
@@ -457,6 +463,10 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
 
       el.addEventListener("change", () => {
         markDirtyUi();
+        if (el.name === "stage.visuals.ring.enabled" && el.checked) {
+          const overrideCb = root.querySelector('[name="stage.visuals.ring.override"]');
+          if (overrideCb && !overrideCb.checked) overrideCb.checked = true;
+        }
         if (el.matches?.("[data-toggle-section]")) {
           const key = el.dataset.toggleSection;
           const body = root.querySelector(`[data-toggle-body="${key}"]`);
@@ -473,7 +483,14 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
         if (el.name === "stage.visuals.tokenImg" || el.name === "stage.visuals.actorImg") {
           const nextSrc = el.value.trim();
           const thumb = root.querySelector(`[data-field-thumb="${el.name}"]`);
-          if (thumb && nextSrc) thumb.src = nextSrc;
+          const placeholder = root.querySelector(`[data-field-placeholder="${el.name}"]`);
+          if (thumb) {
+            thumb.src = nextSrc;
+            thumb.classList.toggle("hidden", !nextSrc);
+          }
+          if (placeholder) {
+            placeholder.classList.toggle("hidden", Boolean(nextSrc));
+          }
           const previewImg = root.querySelector(`[data-stage-preview-img="${el.name}"]`);
           if (previewImg) {
             previewImg.src = nextSrc || previewImg.dataset.baseSrc || "";
@@ -1030,5 +1047,64 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       }
     });
     fp.render(true);
+  }
+
+  static async #onOpenTokenizer(_ev, target) {
+    const mod = globalThis.game?.modules?.get?.("tokenizer-2");
+    const openStandalone = mod?.active
+      ? (mod.api?.openEditorStandalone ?? globalThis.Tokenizer2?.openEditorStandalone)
+      : null;
+
+    if (typeof openStandalone !== "function") {
+      globalThis.ui?.notifications?.warn?.(localize("SUPA_TRANSFORM.Notifications.TokenizerMissing"));
+      return;
+    }
+
+    const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
+    const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
+    const kind = target?.dataset?.tokenizerKind || "token";
+    const tokenInput = this.element?.querySelector?.('[name="stage.visuals.tokenImg"]');
+    const actorInput = this.element?.querySelector?.('[name="stage.visuals.actorImg"]');
+
+    const currentTokenPath = tokenInput?.value?.trim?.() || st?.visuals?.tokenImg || "";
+    const currentActorPath = actorInput?.value?.trim?.() || st?.visuals?.actorImg || "";
+    const sourceImage = kind === "avatar"
+      ? (currentActorPath || currentTokenPath || actor?.img || null)
+      : (currentTokenPath || currentActorPath || actor?.prototypeToken?.texture?.src || actor?.img || null);
+
+    const result = await openStandalone({
+      name: st?.label || actor?.name || "Token",
+      type: actor?.type,
+      sourceImage,
+      disposition: actor?.prototypeToken?.disposition,
+      hasPlayerOwner: actor?.hasPlayerOwner
+    });
+    if (!result) return;
+
+    const applyField = (fieldEl, visualKey, nextPath) => {
+      if (!nextPath) return;
+      if (fieldEl) {
+        fieldEl.value = nextPath;
+        fieldEl.dispatchEvent?.(new Event("change", { bubbles: true }));
+      } else if (st?.visuals) {
+        st.visuals[visualKey] = nextPath;
+        this._isDirty = true;
+      }
+    };
+
+    if (kind === "avatar") {
+      applyField(actorInput, "actorImg", result.avatarPath || result.tokenPath);
+      if (result.tokenPath && !currentTokenPath) {
+        applyField(tokenInput, "tokenImg", result.tokenPath);
+      }
+    } else {
+      applyField(tokenInput, "tokenImg", result.tokenPath || result.avatarPath);
+      if (result.avatarPath && !currentActorPath) {
+        applyField(actorInput, "actorImg", result.avatarPath);
+      }
+    }
+
+    if (!this.element?.querySelector) return;
+    this.render();
   }
 }

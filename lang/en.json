@@ -169,6 +169,8 @@
       "ActorAvatarTooltip": "Updates Actor sheet portrait (img). Leave blank to preserve Base State.",
       "PickFile": "Browse File",
       "PickFileShort": "Browse",
+      "OpenTokenizer": "Create with Tokenizer 2",
+      "TokenizerUnavailable": "Tokenizer 2 (module not active)",
       "InheritsBasePlaceholder": "Inherits Base State...",
       "PreviewBaseLabel": "Base State",
       "PreviewStageLabel": "Stage Preview",
@@ -313,6 +315,7 @@
       "DependenciesMissing": "Sequencer or socketlib is inactive. Visual VFX or remote camera choreography will degrade gracefully.",
       "MacrosGenerated": "Generated {count} Macro(s) in folder \"{folder}\".",
       "CompendiumMissing": "Macro Compendium pack was not found.",
+      "TokenizerMissing": "Enable the Tokenizer 2 module to use the Tokenizer editor button.",
       "GmOnly": "Only a GM can trigger token transformations.",
       "TransformRollback": "Transformation encountered an error and was rolled back: {detail}"
     }
