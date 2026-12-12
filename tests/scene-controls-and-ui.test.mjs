@@ -415,3 +415,126 @@ test("Manager revertBase prioritizes currently controlled token, resolves sole t
   await TransformationManagerApp.DEFAULT_OPTIONS.actions.revertBase.call(app);
   assert.equal(tokB.name, "Brannoc B");
 });
+
+test("Stage 1 image edits persist across async FilePicker/Tokenizer re-renders, sidebar filters, profile rename, and multi-stage save", async () => {
+  const env = setupFoundryMock();
+  const actor = new MockActor({ id: "boss-s1", name: "Valerius", img: "portraits/base.webp", type: "npc" });
+  const profile = createDefaultProfile({ name: "Ascension", stageCount: 3 });
+  await saveActorProfiles(actor, [profile]);
+  env.actors.push(actor);
+
+  const app = TransformationManagerApp.openForActor(actor);
+  globalThis.foundry.applications.instances.set(TransformationManagerApp.APP_ID, app);
+
+  // 1) Simulate FilePicker opened on Stage 1, then a re-render/stage switch disconnects the old input before callback runs
+  let fpCallback = null;
+  globalThis.foundry.applications.apps = {
+    FilePicker: {
+      implementation: class MockFilePicker {
+        constructor(opts) { fpCallback = opts.callback; }
+        render() {}
+      }
+    }
+  };
+
+  const staleStage1Input = { name: "stage.visuals.tokenImg", value: "", isConnected: true, dispatchEvent: () => {} };
+  const activeStage2Input = { name: "stage.visuals.tokenImg", value: "", isConnected: true, dispatchEvent: () => {} };
+  app.element = {
+    isConnected: true,
+    querySelector: (sel) => {
+      if (sel === '[name="stage.visuals.tokenImg"]') {
+        return app._editingStageIndex === 1 ? staleStage1Input : activeStage2Input;
+      }
+      if (sel === "form") return { __mockData: { "stage.visuals.tokenImg": activeStage2Input.value } };
+      return null;
+    },
+    querySelectorAll: () => []
+  };
+
+  // Start browseFile on Stage 1
+  TransformationManagerApp.DEFAULT_OPTIONS.actions.browseFile.call(app, null, {
+    dataset: { targetInput: "stage.visuals.tokenImg", fileType: "imagevideo" }
+  });
+  // Before picker closes, DOM re-renders / user switches to Stage 2 -> staleStage1Input becomes disconnected
+  staleStage1Input.isConnected = false;
+  app._editingStageIndex = 2;
+
+  fpCallback("tokens/stage1-picked.webp");
+  assert.equal(
+    app._draftProfile.stages[0].visuals.tokenImg,
+    "tokens/stage1-picked.webp",
+    "Stage 1 tokenImg picked via FilePicker must persist on Stage 1 even if UI switched/re-rendered before callback"
+  );
+  assert.equal(app._isDirty, true);
+
+  // 2) Simulate Tokenizer 2 opened on Stage 1 while stale DOM input is disconnected before resolving
+  app._editingStageIndex = 1;
+  const staleTokInput = { name: "stage.visuals.tokenImg", value: "tokens/stage1-picked.webp", isConnected: true, dispatchEvent: () => {} };
+  const staleActorInput = { name: "stage.visuals.actorImg", value: "", isConnected: true, dispatchEvent: () => {} };
+  app.element = {
+    isConnected: true,
+    querySelector: (sel) => {
+      if (sel === '[name="stage.visuals.tokenImg"]') return staleTokInput;
+      if (sel === '[name="stage.visuals.actorImg"]') return staleActorInput;
+      if (sel === "form") return { __mockData: { "stage.label": "Stage 1", "stage.visuals.tokenImg": "", "stage.visuals.actorImg": "" } };
+      return null;
+    },
+    querySelectorAll: () => []
+  };
+
+  let resolveTokenizer;
+  globalThis.game.modules.set("tokenizer-2", {
+    active: true,
+    api: {
+      openEditorStandalone: () => new Promise((r) => { resolveTokenizer = r; })
+    }
+  });
+  const tokPromise = TransformationManagerApp.DEFAULT_OPTIONS.actions.openTokenizer.call(app, null, {
+    dataset: { tokenizerKind: "token" }
+  });
+  // Re-render detaches old inputs before Tokenizer returns
+  staleTokInput.isConnected = false;
+  staleActorInput.isConnected = false;
+  resolveTokenizer({ tokenPath: "tokenizer/s1-tok.webp", avatarPath: "tokenizer/s1-ava.webp" });
+  await tokPromise;
+
+  assert.equal(app._draftProfile.stages[0].visuals.tokenImg, "tokenizer/s1-tok.webp");
+  assert.equal(app._draftProfile.stages[0].visuals.actorImg, "tokenizer/s1-ava.webp");
+
+  // 3) Sidebar filter & openForActor on same dirty actor must not silently wipe Stage 1 draft edits
+  app.rendered = true;
+  app.element = {
+    isConnected: true,
+    querySelector: (sel) => (sel === "form"
+      ? {
+          __mockData: {
+            "stage.label": "Stage 1",
+            "stage.visuals.tokenImg": app._draftProfile.stages[0].visuals.tokenImg,
+            "stage.visuals.actorImg": app._draftProfile.stages[0].visuals.actorImg
+          }
+        }
+      : null),
+    querySelectorAll: () => []
+  };
+  TransformationManagerApp.DEFAULT_OPTIONS.actions.setActorFilter.call(app, null, { dataset: { value: "withProfiles" } });
+  TransformationManagerApp.openForActor(actor);
+  assert.equal(app._draftProfile.stages[0].visuals.tokenImg, "tokenizer/s1-tok.webp");
+
+  // 4) Rename profile while dirty must preserve Stage 1 edits when saved
+  globalThis.foundry.applications.api.DialogV2 = { wait: async () => "Renamed Curse" };
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.renameProfile.call(app);
+  assert.equal(app._draftProfile.stages[0].visuals.tokenImg, "tokenizer/s1-tok.webp");
+
+  // 5) Stage 2 & Stage 3 edits + Submit persist ALL 3 stages cleanly
+  app.element = null;
+  app._draftProfile.stages[1].visuals.tokenImg = "tokens/s2-tok.webp";
+  app._draftProfile.stages[2].visuals.tokenImg = "tokens/s3-tok.webp";
+  await TransformationManagerApp.DEFAULT_OPTIONS.form.handler.call(app, { preventDefault: () => {} });
+
+  const saved = getActorProfiles(actor);
+  assert.equal(saved[0].name, "Renamed Curse");
+  assert.equal(saved[0].stages[0].visuals.tokenImg, "tokenizer/s1-tok.webp");
+  assert.equal(saved[0].stages[0].visuals.actorImg, "tokenizer/s1-ava.webp");
+  assert.equal(saved[0].stages[1].visuals.tokenImg, "tokens/s2-tok.webp");
+  assert.equal(saved[0].stages[2].visuals.tokenImg, "tokens/s3-tok.webp");
+});

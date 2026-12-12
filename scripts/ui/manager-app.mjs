@@ -18,6 +18,7 @@ import {
   createDefaultStage,
   exportProfileJson,
   importProfileJson,
+  normalizeStage,
   validateAndNormalizeProfile
 } from "../core/schema.mjs";
 import { getActorProfiles, getRuntimeState, saveActorProfiles } from "../core/state-store.mjs";
@@ -166,6 +167,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this._activeTab = "visuals"; // "visuals" | "bonuses" | "choreography"
     this._draftProfile = null;
     this._isDirty = false;
+    this._suppressFormCapture = false;
     this._mediaPreviews = new Map();
     this._sfxPlayheadState = null;
     this._lastScrubMs = 0;
@@ -203,9 +205,19 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       tokenUuid
     });
     if (actor) {
-      app._selectedActorId = actor.id;
-      app._selectedTokenUuid = tokenUuid;
-      app._syncDraftFromActor(actor);
+      const preserveDirtySameActor = Boolean(
+        existing
+        && existing.rendered
+        && existing._isDirty
+        && existing._selectedActorId === actor.id
+      );
+      if (preserveDirtySameActor) {
+        if (tokenUuid) app._selectedTokenUuid = tokenUuid;
+      } else {
+        app._selectedActorId = actor.id;
+        app._selectedTokenUuid = tokenUuid;
+        app._syncDraftFromActor(actor);
+      }
     } else if (!app._selectedActorId) {
       const first = (globalThis.game?.actors?.contents ?? [])[0];
       if (first) {
@@ -518,11 +530,13 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     });
 
     root.querySelector('[data-filter="folder"]')?.addEventListener("change", (ev) => {
+      this._captureFormIntoDraft();
       this._folderFilter = ev.target.value;
       this.render();
     });
 
     root.querySelector('[data-filter="type"]')?.addEventListener("change", (ev) => {
+      this._captureFormIntoDraft();
       this._typeFilter = ev.target.value;
       this.render();
     });
@@ -699,6 +713,10 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
           const readout = root.querySelector(`[data-volume-readout="${el.name}"]`);
           if (readout) readout.textContent = pct;
         }
+        if (el.name === "stage.visuals.tokenImg" || el.name === "stage.visuals.actorImg") {
+          this._syncImageFieldPreviewDom(root, el.name, el.value);
+          this._captureFormIntoDraft();
+        }
         if (
           el.name === "stage.choreography.audio.sfxStartMs"
           || el.name === "stage.choreography.audio.sfxEndMs"
@@ -746,21 +764,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
           }
         }
         if (el.name === "stage.visuals.tokenImg" || el.name === "stage.visuals.actorImg") {
-          const nextSrc = el.value.trim();
-          const thumb = root.querySelector(`[data-field-thumb="${el.name}"]`);
-          const placeholder = root.querySelector(`[data-field-placeholder="${el.name}"]`);
-          if (thumb) {
-            thumb.src = nextSrc;
-            thumb.classList.toggle("hidden", !nextSrc);
-          }
-          if (placeholder) {
-            placeholder.classList.toggle("hidden", Boolean(nextSrc));
-          }
-          const previewImg = root.querySelector(`[data-stage-preview-img="${el.name}"]`);
-          if (previewImg) {
-            previewImg.src = nextSrc || previewImg.dataset.baseSrc || "";
-            previewImg.classList.toggle("opacity-60", !nextSrc);
-          }
+          this._syncImageFieldPreviewDom(root, el.name, el.value);
         }
         this._captureFormIntoDraft();
       });
@@ -813,13 +817,82 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     return false;
   }
 
-  _captureFormIntoDraft() {
-    if (!this._draftProfile || !this.element) return;
-    const form = this.element.querySelector("form") ?? this.element;
-    const FormDataExtendedClass = getFormDataExtendedClass();
-    if (!FormDataExtendedClass || !form) return;
+  _syncImageFieldPreviewDom(root, fieldName, rawValue) {
+    if (!root?.querySelector) return;
+    const nextSrc = String(rawValue ?? "").trim();
+    const thumb = root.querySelector(`[data-field-thumb="${fieldName}"]`);
+    const placeholder = root.querySelector(`[data-field-placeholder="${fieldName}"]`);
+    if (thumb) {
+      thumb.src = nextSrc;
+      thumb.classList.toggle("hidden", !nextSrc);
+    }
+    if (placeholder) {
+      placeholder.classList.toggle("hidden", Boolean(nextSrc));
+    }
+    const previewImg = root.querySelector(`[data-stage-preview-img="${fieldName}"]`);
+    if (previewImg) {
+      previewImg.src = nextSrc || previewImg.dataset.baseSrc || "";
+      previewImg.classList.toggle("opacity-60", !nextSrc);
+    }
+  }
 
-    const data = new FormDataExtendedClass(form).object ?? {};
+  _applyStageFieldValue({ profileId = null, stageIndex = null, fieldPath, value }) {
+    if (!fieldPath?.startsWith?.("stage.")) return false;
+    if (!this._draftProfile || (profileId && this._draftProfile.id !== profileId)) return false;
+
+    const targetIndex = Number(stageIndex ?? this._editingStageIndex);
+    const idx = this._draftProfile.stages.findIndex((s) => s.index === targetIndex);
+    if (idx < 0) return false;
+
+    const updatedStage = globalThis.foundry?.utils?.deepClone?.(this._draftProfile.stages[idx])
+      ?? structuredClone(this._draftProfile.stages[idx]);
+    const subPath = fieldPath.slice("stage.".length);
+    if (globalThis.foundry?.utils?.setProperty) {
+      globalThis.foundry.utils.setProperty(updatedStage, subPath, value);
+    } else {
+      const parts = subPath.split(".");
+      let cursor = updatedStage;
+      for (let i = 0; i < parts.length - 1; i++) {
+        if (!cursor[parts[i]] || typeof cursor[parts[i]] !== "object") cursor[parts[i]] = {};
+        cursor = cursor[parts[i]];
+      }
+      cursor[parts[parts.length - 1]] = value;
+    }
+
+    this._draftProfile.stages[idx] = normalizeStage(updatedStage, targetIndex);
+    this._isDirty = true;
+
+    const root = this.element;
+    if (root?.querySelector) {
+      const footer = root.querySelector("[data-dirty-indicator]");
+      if (footer) footer.dataset.dirty = "true";
+      if (this._editingStageIndex === targetIndex) {
+        const liveInput = root.querySelector(`[name="${fieldPath}"]`);
+        if (liveInput && liveInput.isConnected !== false) {
+          liveInput.value = value ?? "";
+          if (fieldPath === "stage.visuals.tokenImg" || fieldPath === "stage.visuals.actorImg") {
+            this._syncImageFieldPreviewDom(root, fieldPath, value);
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  _captureFormIntoDraft(explicitFormData = null) {
+    if (!this._draftProfile || this._suppressFormCapture) return;
+    let data = explicitFormData?.object ?? null;
+    if (!data && this.element) {
+      const form = (this.element.tagName === "FORM" ? this.element : null)
+        ?? this.form
+        ?? this.element.querySelector?.("form")
+        ?? this.element;
+      const FormDataExtendedClass = getFormDataExtendedClass();
+      if (!FormDataExtendedClass || !form) return;
+      data = new FormDataExtendedClass(form).object ?? {};
+    }
+    if (!data) return;
+
     const expanded = globalThis.foundry?.utils?.expandObject?.(data) ?? data;
     const st = this._draftProfile.stages.find((s) => s.index === this._editingStageIndex);
     if (!st || !expanded.stage) return;
@@ -833,17 +906,13 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     }
     const idx = this._draftProfile.stages.findIndex((s) => s.index === this._editingStageIndex);
     if (idx >= 0) {
-      this._draftProfile.stages[idx] = validateAndNormalizeProfile({
-        ...this._draftProfile,
-        stages: [merged]
-      }).stages[0];
-      this._draftProfile.stages[idx].index = this._editingStageIndex;
+      this._draftProfile.stages[idx] = normalizeStage(merged, this._editingStageIndex);
     }
   }
 
-  static async #onSubmit(event, form, formData) {
+  static async #onSubmit(event, _form, formData) {
     event?.preventDefault?.();
-    this._captureFormIntoDraft();
+    this._captureFormIntoDraft(formData);
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
     if (!actor || !this._draftProfile) return;
 
@@ -873,11 +942,13 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
   }
 
   static #onSetActorFilter(_ev, target) {
+    this._captureFormIntoDraft();
     this._actorFilter = target.dataset.value || "all";
     this.render();
   }
 
   static #onResetFilters() {
+    this._captureFormIntoDraft();
     this._searchQuery = "";
     this._actorFilter = "all";
     this._folderFilter = "";
@@ -964,6 +1035,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       rejectClose: false
     });
     if (typeof result === "string" && result.trim()) {
+      this._captureFormIntoDraft();
       nextName = result.trim();
       this._draftProfile.name = nextName;
       const profiles = getActorProfiles(actor).map((p) => (p.id === this._draftProfile.id ? { ...p, name: nextName } : p));
@@ -1021,6 +1093,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
 
   static async #onCopyProfile() {
     if (!this._draftProfile) return;
+    this._captureFormIntoDraft();
     const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
     const actors = (globalThis.game?.actors?.contents ?? []).filter((a) => a.id !== this._selectedActorId);
     if (!DialogV2?.wait || actors.length === 0) return;
@@ -1309,14 +1382,35 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     const inputName = target.dataset.targetInput;
     const inputEl = this.element?.querySelector?.(`[name="${inputName}"]`);
     const FilePickerClass = globalThis.foundry?.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
-    if (!FilePickerClass || !inputEl) return;
+    if (!FilePickerClass || !inputName) return;
+
+    const targetProfileId = this._draftProfile?.id ?? null;
+    const targetStageIndex = this._editingStageIndex;
+    const targetStage = this._draftProfile?.stages?.find((s) => s.index === targetStageIndex);
+    const subPath = inputName.startsWith("stage.") ? inputName.slice("stage.".length) : null;
+    const currentFromDraft = subPath && targetStage
+      ? subPath.split(".").reduce((acc, part) => (acc == null ? undefined : acc[part]), targetStage)
+      : "";
 
     const fp = new FilePickerClass({
       type: target.dataset.fileType || "imagevideo",
-      current: inputEl.value || "",
+      current: inputEl?.value || currentFromDraft || "",
       callback: (path) => {
-        inputEl.value = path;
-        inputEl.dispatchEvent(new Event("change", { bubbles: true }));
+        const appliedToDraft = this._applyStageFieldValue({
+          profileId: targetProfileId,
+          stageIndex: targetStageIndex,
+          fieldPath: inputName,
+          value: path
+        });
+        if (this._editingStageIndex === targetStageIndex) {
+          const liveInput = this.element?.querySelector?.(`[name="${inputName}"]`);
+          if (liveInput && liveInput.isConnected !== false) {
+            liveInput.value = path;
+            if (!appliedToDraft || inputName === "stage.choreography.audio.sfxFile") {
+              liveInput.dispatchEvent?.(new Event("change", { bubbles: true }));
+            }
+          }
+        }
       }
     });
     fp.render(true);
@@ -1800,7 +1894,9 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     }
 
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
-    const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
+    const targetProfileId = this._draftProfile?.id ?? null;
+    const targetStageIndex = this._editingStageIndex;
+    const st = this._draftProfile?.stages?.find((s) => s.index === targetStageIndex);
     const kind = target?.dataset?.tokenizerKind || "token";
     const tokenInput = this.element?.querySelector?.('[name="stage.visuals.tokenImg"]');
     const actorInput = this.element?.querySelector?.('[name="stage.visuals.actorImg"]');
@@ -1820,30 +1916,34 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     });
     if (!result) return;
 
-    const applyField = (fieldEl, visualKey, nextPath) => {
+    const applyField = (visualKey, nextPath) => {
       if (!nextPath) return;
-      if (fieldEl) {
-        fieldEl.value = nextPath;
-        fieldEl.dispatchEvent?.(new Event("change", { bubbles: true }));
-      } else if (st?.visuals) {
-        st.visuals[visualKey] = nextPath;
-        this._isDirty = true;
-      }
+      this._applyStageFieldValue({
+        profileId: targetProfileId,
+        stageIndex: targetStageIndex,
+        fieldPath: `stage.visuals.${visualKey}`,
+        value: nextPath
+      });
     };
 
     if (kind === "avatar") {
-      applyField(actorInput, "actorImg", result.avatarPath || result.tokenPath);
+      applyField("actorImg", result.avatarPath || result.tokenPath);
       if (result.tokenPath && !currentTokenPath) {
-        applyField(tokenInput, "tokenImg", result.tokenPath);
+        applyField("tokenImg", result.tokenPath);
       }
     } else {
-      applyField(tokenInput, "tokenImg", result.tokenPath || result.avatarPath);
+      applyField("tokenImg", result.tokenPath || result.avatarPath);
       if (result.avatarPath && !currentActorPath) {
-        applyField(actorInput, "actorImg", result.avatarPath);
+        applyField("actorImg", result.avatarPath);
       }
     }
 
     if (!this.element?.querySelector) return;
-    this.render();
+    this._suppressFormCapture = true;
+    try {
+      await this.render();
+    } finally {
+      this._suppressFormCapture = false;
+    }
   }
 }
