@@ -254,6 +254,8 @@
       "SfxFile": "Transition SFX",
       "SfxVolume": "SFX Volume",
       "SfxDelayMs": "SFX Delay (ms)",
+      "SfxFadeOut": "Enable SFX Fadeout",
+      "SfxFadeOutMs": "Fadeout Duration (ms)",
       "AmbientFile": "Looping Stage Ambient Audio",
       "AmbientVolume": "Ambient Volume",
       "CameraTitle": "Optional Camera Zoom Choreography",
@@ -302,6 +304,7 @@
     "Notifications": {
       "ProfileSaved": "Saved Transformation Profile \"{name}\".",
       "ProfileDuplicated": "Duplicated Transformation Profile \"{name}\".",
+      "ProfileDeleted": "Deleted Transformation Profile \"{name}\".",
       "ProfileCopied": "Copied profile \"{name}\" to {actor}.",
       "ProfileImported": "Imported Transformation Profile \"{name}\".",
       "ExportCopied": "Profile JSON copied to clipboard.",

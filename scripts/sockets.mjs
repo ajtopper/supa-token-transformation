@@ -45,15 +45,34 @@ async function handleFallbackSound(payload) {
   if (payload.sceneId && globalThis.canvas?.scene?.id !== payload.sceneId) return;
 
   const multiplier = Math.min(1, Math.max(0, Number(getSetting(SETTINGS.SFX_VOLUME_MULTIPLIER, 1.0))));
-  const effectiveVolume = Math.min(1, Math.max(0, (Number(payload.volume) || 0.8) * multiplier));
+  const effectiveVolume = Math.min(1, Math.max(0, (Number(payload.volume ?? 0.8)) * multiplier));
   if (effectiveVolume <= 0) return;
 
-  const AudioHelperClass = globalThis.foundry?.audio?.AudioHelper ?? globalThis.AudioHelper;
-  if (typeof AudioHelperClass?.play === "function") {
-    await AudioHelperClass.play(
+  const playNow = async () => {
+    const AudioHelperClass = globalThis.foundry?.audio?.AudioHelper ?? globalThis.AudioHelper;
+    if (typeof AudioHelperClass?.play !== "function") return;
+    const sound = await AudioHelperClass.play(
       { src: payload.src, volume: effectiveVolume, loop: false, channel: "interface" },
       false
     );
+    const fadeOutMs = payload.fadeOut ? Math.max(0, Number(payload.fadeOutMs) || 0) : 0;
+    const durationMs = Number.isFinite(sound?.duration) && sound.duration > 0 ? sound.duration * 1000 : 0;
+    if (fadeOutMs > 0 && durationMs > 0 && typeof sound?.fade === "function") {
+      const actualFadeMs = Math.min(fadeOutMs, durationMs);
+      const waitMs = Math.max(0, durationMs - actualFadeMs);
+      setTimeout(() => {
+        if (sound.playing !== false) {
+          sound.fade(0, { duration: actualFadeMs, from: effectiveVolume });
+        }
+      }, waitMs);
+    }
+  };
+
+  const delayMs = Math.max(0, Number(payload.delayMs) || 0);
+  if (delayMs > 0) {
+    setTimeout(() => { void playNow(); }, delayMs);
+  } else {
+    await playNow();
   }
 }
 

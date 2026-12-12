@@ -189,3 +189,36 @@ test("TransformationManagerApp integrates with Tokenizer 2 standalone editor and
   assert.equal(app._draftProfile.stages[0].visuals.actorImg, "tokenizer/werewolf-avatar.webp");
   assert.equal(app._isDirty, true);
 });
+
+test("TransformationManagerApp exposes direct deleteProfile button and deletes an actor profile cleanly", async () => {
+  const env = setupFoundryMock();
+  const actor = new MockActor({ id: "boss-del", name: "Valtor", type: "npc" });
+  const p1 = createDefaultProfile({ name: "Form 1" });
+  const p2 = createDefaultProfile({ name: "Form 2" });
+  await saveActorProfiles(actor, [p1, p2]);
+  env.actors.push(actor);
+
+  const combatHtml = fs.readFileSync(path.join(ROOT, "templates", "manager-combat-strip.hbs"), "utf8");
+  assert.equal(
+    /class="flex items-center gap-1 flex-wrap"[\s\S]*?data-action="deleteProfile"/.test(combatHtml),
+    true,
+    "Profile bar should expose a direct deleteProfile control next to profile pills"
+  );
+
+  const app = TransformationManagerApp.openForActor(actor);
+  assert.equal(app._selectedProfileId, p1.id);
+
+  globalThis.foundry.applications.api.DialogV2 = { confirm: async () => false };
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.deleteProfile.call(app);
+  assert.equal(getActorProfiles(actor).length, 2);
+
+  globalThis.foundry.applications.api.DialogV2 = { confirm: async () => true };
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.deleteProfile.call(app);
+  assert.deepEqual(getActorProfiles(actor).map((p) => p.id), [p2.id]);
+  assert.equal(app._selectedProfileId, p2.id);
+
+  // Deleting last remaining profile leaves actor with zero profiles and no draft
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.deleteProfile.call(app);
+  assert.equal(getActorProfiles(actor).length, 0);
+  assert.equal(app._draftProfile, null);
+});

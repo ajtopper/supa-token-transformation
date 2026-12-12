@@ -708,16 +708,19 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     }
   }
 
-  static async #onDeleteProfile() {
+  static async #onDeleteProfile(_ev, target) {
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
-    if (!actor || !this._draftProfile) return;
+    const profiles = actor ? getActorProfiles(actor) : [];
+    const targetId = target?.dataset?.profileId || this._draftProfile?.id;
+    const targetProfile = profiles.find((p) => p.id === targetId) ?? this._draftProfile;
+    if (!actor || !targetProfile) return;
     const DialogV2 = globalThis.foundry?.applications?.api?.DialogV2;
 
     const confirmed = DialogV2?.confirm
       ? await DialogV2.confirm({
           window: { title: localize("SUPA_TRANSFORM.Dialogs.DeleteProfileTitle") },
           classes: [MODULE_ID],
-          content: `<p class="p-2 text-sm">${escapeHtml(format("SUPA_TRANSFORM.Dialogs.DeleteProfileContent", { name: this._draftProfile.name }))}</p>`,
+          content: `<p class="p-2 text-sm">${escapeHtml(format("SUPA_TRANSFORM.Dialogs.DeleteProfileContent", { name: targetProfile.name }))}</p>`,
           yes: { label: localize("SUPA_TRANSFORM.Dialogs.Confirm"), default: true },
           no: { label: localize("SUPA_TRANSFORM.Dialogs.Cancel") },
           rejectClose: false
@@ -725,8 +728,9 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       : true;
     if (!confirmed) return;
 
-    const deletedId = this._draftProfile.id;
-    const remaining = getActorProfiles(actor).filter((p) => p.id !== deletedId);
+    const deletedId = targetProfile.id;
+    const deletedName = targetProfile.name;
+    const remaining = profiles.filter((p) => p.id !== deletedId);
     await saveActorProfiles(actor, remaining);
 
     const linked = findLinkedMacros({ actorUuid: actor.uuid, profileId: deletedId });
@@ -734,7 +738,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       const delMacros = await DialogV2.confirm({
         window: { title: localize("SUPA_TRANSFORM.Macros.CleanupTitle") },
         classes: [MODULE_ID],
-        content: `<p class="p-2 text-sm">${escapeHtml(format("SUPA_TRANSFORM.Macros.CleanupContent", { count: linked.length, target: this._draftProfile.name }))}</p>`,
+        content: `<p class="p-2 text-sm">${escapeHtml(format("SUPA_TRANSFORM.Macros.CleanupContent", { count: linked.length, target: deletedName }))}</p>`,
         yes: { label: localize("SUPA_TRANSFORM.Macros.CleanupConfirm"), default: true },
         no: { label: localize("SUPA_TRANSFORM.Macros.CleanupKeep") },
         rejectClose: false
@@ -742,7 +746,11 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       if (delMacros) await deleteLinkedMacros({ actorUuid: actor.uuid, profileId: deletedId });
     }
 
-    this._syncDraftFromActor(actor);
+    globalThis.ui?.notifications?.info?.(
+      format("SUPA_TRANSFORM.Notifications.ProfileDeleted", { name: deletedName })
+    );
+    const preserveId = this._selectedProfileId !== deletedId ? this._selectedProfileId : null;
+    this._syncDraftFromActor(actor, preserveId);
     this.render();
   }
 

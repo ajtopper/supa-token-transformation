@@ -74,7 +74,10 @@ export function createChoreographyAdapter() {
           await broadcastFallbackSound({
             sceneId: globalThis.canvas?.scene?.id,
             src: ch.audio.sfxFile,
-            volume: ch.audio.sfxVolume
+            volume: ch.audio.sfxVolume,
+            delayMs: ch.audio.sfxDelayMs,
+            fadeOut: Boolean(ch.audio.sfxFadeOut),
+            fadeOutMs: Number(ch.audio.sfxFadeOutMs) || 0
           });
         }
         return;
@@ -108,8 +111,10 @@ export function createChoreographyAdapter() {
 
         if (hasSfx) {
           const effVol = getEffectiveVolume(ch.audio.sfxVolume);
+          const fadeOutMs = ch.audio.sfxFadeOut ? Math.max(0, Number(ch.audio.sfxFadeOutMs) || 0) : 0;
           const snd = seq.sound().file(ch.audio.sfxFile).volume(effVol);
           if (ch.audio.sfxDelayMs > 0) snd.delay(ch.audio.sfxDelayMs);
+          if (fadeOutMs > 0 && typeof snd.fadeOutAudio === "function") snd.fadeOutAudio(fadeOutMs);
           hasSections = true;
         }
 

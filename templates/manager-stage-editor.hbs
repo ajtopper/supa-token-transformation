@@ -541,6 +541,16 @@
               <label for="supa-sfx-delay" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.SfxDelayMs"}}</label>
               <input id="supa-sfx-delay" type="number" step="50" class="input input-sm w-full" name="stage.choreography.audio.sfxDelayMs" data-stage-field value="{{editingStage.choreography.audio.sfxDelayMs}}" />
             </div>
+            <div class="@sm:col-span-3 flex flex-wrap items-center gap-3 pt-1">
+              <label class="flex items-center gap-2 text-xs cursor-pointer">
+                <input type="checkbox" class="checkbox" name="stage.choreography.audio.sfxFadeOut" data-stage-field data-toggle-section="stage.choreography.audio.sfxFadeOut" {{#if editingStage.choreography.audio.sfxFadeOut}}checked{{/if}} />
+                <span>{{localize "SUPA_TRANSFORM.Choreography.SfxFadeOut"}}</span>
+              </label>
+              <div class="flex items-center gap-2 {{#unless editingStage.choreography.audio.sfxFadeOut}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxFadeOut">
+                <label for="supa-sfx-fadeout-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxFadeOutMs"}}</label>
+                <input id="supa-sfx-fadeout-ms" type="number" min="0" step="50" class="input input-sm w-28" name="stage.choreography.audio.sfxFadeOutMs" data-stage-field value="{{editingStage.choreography.audio.sfxFadeOutMs}}" />
+              </div>
+            </div>
             <div class="@sm:col-span-2">
               <label for="supa-ambient-file" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.AmbientFile"}}</label>
               <div class="flex gap-1">

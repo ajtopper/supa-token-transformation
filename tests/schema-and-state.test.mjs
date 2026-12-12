@@ -94,3 +94,42 @@ test("normalizeStage handles expandObject numeric-keyed managedEffects, legacy n
   assert.equal(normalized.stages[0].bonuses.managedEffects[1].type, "override");
   assert.deepEqual(normalized.stages[0].bonuses.linkedEffectIds, ["eff-1"]);
 });
+
+test("schema normalizes SFX fadeOut toggle and duration cleanly", () => {
+  setupFoundryMock();
+  const stage = createDefaultStage(1);
+  assert.equal(stage.choreography.audio.sfxFadeOut, false);
+  assert.equal(stage.choreography.audio.sfxFadeOutMs, 1000);
+
+  const normalized = validateAndNormalizeProfile({
+    name: "SFX Fade",
+    stages: [
+      {
+        label: "Stage 1",
+        choreography: {
+          audio: {
+            sfxFile: "sfx/transform.ogg",
+            sfxVolume: 0.6,
+            sfxDelayMs: 100,
+            sfxFadeOut: true,
+            sfxFadeOutMs: "1500"
+          }
+        }
+      }
+    ]
+  });
+  assert.equal(normalized.stages[0].choreography.audio.sfxFadeOut, true);
+  assert.equal(normalized.stages[0].choreography.audio.sfxFadeOutMs, 1500);
+
+  const zeroFade = validateAndNormalizeProfile({
+    name: "Zero Fade",
+    stages: [
+      {
+        choreography: {
+          audio: { sfxFadeOut: true, sfxFadeOutMs: 0 }
+        }
+      }
+    ]
+  });
+  assert.equal(zeroFade.stages[0].choreography.audio.sfxFadeOutMs, 0);
+});

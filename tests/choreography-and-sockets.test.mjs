@@ -118,3 +118,51 @@ test("camera choreography clears aerisSmoothCamera, respects audience & client o
   });
   assert.equal(env.panCalls.length, 0);
 });
+
+test("Transition SFX applies fadeOutAudio in Sequencer and Sound#fade in fallback mode when enabled", async () => {
+  const env = setupFoundryMock();
+  initSockets();
+  globalThis.Hooks.callAll("socketlib.ready");
+
+  const actor = new MockActor({ id: "boss-fade" });
+  const tokenDoc = new MockTokenDocument({ id: "tok-fade" }, actor);
+  env.mockScene.tokens.push(tokenDoc);
+
+  const stage = createDefaultStage(1);
+  stage.choreography.audio.sfxFile = "sfx/roar.ogg";
+  stage.choreography.audio.sfxVolume = 0.8;
+  stage.choreography.audio.sfxFadeOut = true;
+  stage.choreography.audio.sfxFadeOutMs = 1200;
+
+  const adapter = createChoreographyAdapter();
+  await adapter.playPreSwap({ tokenDoc, stage });
+
+  const sfxSection = env.sequencerCalls.flat().find((s) => s.kind === "sound" && !s.persist);
+  assert.ok(sfxSection);
+  assert.equal(sfxSection.fadeOut?.duration, 1200);
+
+  // When disabled, fadeOutAudio should not be scheduled
+  env.sequencerCalls.length = 0;
+  stage.choreography.audio.sfxFadeOut = false;
+  await adapter.playPreSwap({ tokenDoc, stage });
+  const noFadeSection = env.sequencerCalls.flat().find((s) => s.kind === "sound" && !s.persist);
+  assert.equal(noFadeSection?.fadeOut, undefined);
+
+  // Fallback mode (Sequencer inactive) fades Foundry Sound at end of track
+  globalThis.game.modules.set("sequencer", { id: "sequencer", active: false });
+  const fadeCalls = [];
+  globalThis.foundry.audio.AudioHelper.play = async () => ({
+    duration: 0.05,
+    playing: true,
+    fade: (vol, opts) => fadeCalls.push({ vol, opts })
+  });
+
+  stage.choreography.audio.sfxFadeOut = true;
+  stage.choreography.audio.sfxFadeOutMs = 30;
+  await adapter.playPreSwap({ tokenDoc, stage });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+
+  assert.equal(fadeCalls.length, 1);
+  assert.equal(fadeCalls[0].vol, 0);
+  assert.equal(fadeCalls[0].opts.duration, 30);
+});
