@@ -125,7 +125,6 @@ export function createDefaultStage(index = 1, overrides = {}) {
         enabled: false,
         file: null,
         layer: defaultBurstLayer,
-        aboveLighting: true,
         scale: defaultVfxScale,
         swapDelayMs: defaultSwapDelayMs
       },
@@ -133,7 +132,6 @@ export function createDefaultStage(index = 1, overrides = {}) {
         enabled: false,
         file: null,
         layer: defaultAuraLayer,
-        aboveLighting: true,
         scale: defaultVfxScale
       },
       audio: {
@@ -258,7 +256,6 @@ export function normalizeStage(rawStage, index) {
         enabled: Boolean(s.choreography?.burst?.enabled),
         file: toNullableString(s.choreography?.burst?.file),
         layer: s.choreography?.burst?.layer === CHOREOGRAPHY_LAYERS.BELOW ? CHOREOGRAPHY_LAYERS.BELOW : CHOREOGRAPHY_LAYERS.ABOVE,
-        aboveLighting: s.choreography?.burst?.aboveLighting !== false,
         scale: toNullableNumber(s.choreography?.burst?.scale) ?? 1.5,
         swapDelayMs: Math.max(0, Number(s.choreography?.burst?.swapDelayMs) || 0)
       },
@@ -266,7 +263,6 @@ export function normalizeStage(rawStage, index) {
         enabled: Boolean(s.choreography?.aura?.enabled),
         file: toNullableString(s.choreography?.aura?.file),
         layer: s.choreography?.aura?.layer === CHOREOGRAPHY_LAYERS.ABOVE ? CHOREOGRAPHY_LAYERS.ABOVE : CHOREOGRAPHY_LAYERS.BELOW,
-        aboveLighting: s.choreography?.aura?.aboveLighting !== false,
         scale: toNullableNumber(s.choreography?.aura?.scale) ?? 1.5
       },
       audio: (() => {

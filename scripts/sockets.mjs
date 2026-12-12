@@ -137,7 +137,6 @@ async function handleLocalVisualVfx(payload) {
     .attachTo(token)
     .scaleToObject(Number(payload.scale) || 1.5, { considerTokenScale: true })
     .belowTokens(payload.layer === CHOREOGRAPHY_LAYERS.BELOW)
-    .aboveLighting(payload.aboveLighting !== false)
     .locally(true);
 
   if (payload.name) eff.name(payload.name);

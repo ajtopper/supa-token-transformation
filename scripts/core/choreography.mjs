@@ -464,7 +464,6 @@ export function createChoreographyAdapter() {
             tokenId: tokenDoc.id,
             file: ch.burst.file,
             layer: ch.burst.layer,
-            aboveLighting: ch.burst.aboveLighting !== false,
             scale: Number(ch.burst.scale) || 1.5,
             persist: false,
             name: burstEffectName(tokenDoc.id)
@@ -480,7 +479,6 @@ export function createChoreographyAdapter() {
             .attachTo(token)
             .scaleToObject(Number(ch.burst.scale) || 1.5, { considerTokenScale: true })
             .belowTokens(ch.burst.layer === CHOREOGRAPHY_LAYERS.BELOW)
-            .aboveLighting(ch.burst.aboveLighting !== false)
             .name(burstEffectName(tokenDoc.id));
           hasSections = true;
         }
@@ -523,7 +521,6 @@ export function createChoreographyAdapter() {
               tokenId: tokenDoc.id,
               file: ch.aura.file,
               layer: ch.aura.layer,
-              aboveLighting: ch.aura.aboveLighting !== false,
               scale: Number(ch.aura.scale) || 1.5,
               persist: true,
               name: auraEffectName(tokenDoc.id)
@@ -539,7 +536,6 @@ export function createChoreographyAdapter() {
               .attachTo(token)
               .scaleToObject(Number(ch.aura.scale) || 1.5, { considerTokenScale: true })
               .belowTokens(ch.aura.layer === CHOREOGRAPHY_LAYERS.BELOW)
-              .aboveLighting(ch.aura.aboveLighting !== false)
               .persist()
               .name(auraEffectName(tokenDoc.id))
               .tieToDocuments([tokenDoc]);

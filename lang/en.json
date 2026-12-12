@@ -246,7 +246,6 @@
       "Layer": "Canvas Layer",
       "LayerAbove": "Above Tokens",
       "LayerBelow": "Below Tokens",
-      "AboveLighting": "Render Above Lighting",
       "Scale": "Scale Multiplier",
       "SwapDelayMs": "Visual Swap Delay (ms)",
       "GifWebpHint": "Foundry PIXI renders animated .gif/.webp as frame 0 unless an animation module is active; .webm (VP8 with alpha) is recommended.",

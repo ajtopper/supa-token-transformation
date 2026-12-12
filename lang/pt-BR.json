@@ -246,7 +246,6 @@
       "Layer": "Camada do Canvas",
       "LayerAbove": "Acima dos Tokens",
       "LayerBelow": "Abaixo dos Tokens",
-      "AboveLighting": "Renderizar Acima da Iluminação",
       "Scale": "Multiplicador de Escala",
       "SwapDelayMs": "Atraso da Troca Visual (ms)",
       "GifWebpHint": "O PIXI do Foundry renderiza .gif/.webp animados apenas no frame 0 sem módulos extras de animação; .webm (VP8 com alpha) é recomendado.",

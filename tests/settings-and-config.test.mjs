@@ -105,7 +105,7 @@ test("disableVisualVfx skips local Sequencer visual playback without blocking au
   env.mockScene.tokens.push(tokenDoc);
 
   const stage = createDefaultStage(1);
-  stage.choreography.burst = { enabled: true, file: "fx/burst.webm", layer: "above", aboveLighting: true, scale: 1.5, swapDelayMs: 0 };
+  stage.choreography.burst = { enabled: true, file: "fx/burst.webm", layer: "above", scale: 1.5, swapDelayMs: 0 };
   stage.choreography.audio.sfxFile = "sfx/roar.ogg";
 
   const adapter = createChoreographyAdapter();

@@ -28,7 +28,6 @@ test("Sequencer burst, persistent aura, audio, and deleteToken cleanup execute w
     enabled: true,
     file: "fx/burst.webm",
     layer: "above",
-    aboveLighting: true,
     scale: 1.8,
     swapDelayMs: 0
   };
@@ -36,7 +35,6 @@ test("Sequencer burst, persistent aura, audio, and deleteToken cleanup execute w
     enabled: true,
     file: "fx/aura.webm",
     layer: "below",
-    aboveLighting: true,
     scale: 2.0
   };
   stage.choreography.audio = {
@@ -59,11 +57,13 @@ test("Sequencer burst, persistent aura, audio, and deleteToken cleanup execute w
 
   assert.ok(burstSection);
   assert.equal(burstSection.layer, "above");
+  assert.equal(burstSection.aboveLighting, undefined);
   assert.equal(burstSection.locally, true);
   assert.deepEqual(burstSection.scaleOpts, { considerTokenScale: true });
   assert.ok(sfxSection);
   assert.ok(auraSection);
   assert.equal(auraSection.layer, "below");
+  assert.equal(auraSection.aboveLighting, undefined);
   assert.ok(ambientSection);
 
   await cleanupTokenChoreography(tokenDoc);
@@ -79,7 +79,7 @@ test("choreography degrades gracefully when Sequencer is inactive", async () => 
   const actor = new MockActor({ id: "boss-deg" });
   const tokenDoc = new MockTokenDocument({ id: "tok-deg" }, actor);
   const stage = createDefaultStage(1);
-  stage.choreography.burst = { enabled: true, file: "fx/burst.webm", layer: "above", aboveLighting: true, scale: 1.5, swapDelayMs: 0 };
+  stage.choreography.burst = { enabled: true, file: "fx/burst.webm", layer: "above", scale: 1.5, swapDelayMs: 0 };
   stage.choreography.audio.sfxFile = "sfx/roar.ogg";
 
   const adapter = createChoreographyAdapter();
@@ -320,11 +320,11 @@ test("Advancing or reverting transformation interrupts previous stage burst, aur
   env.mockScene.tokens.push(tokenDoc);
 
   const profile = createDefaultProfile({ name: "Ascension", stageCount: 2 });
-  profile.stages[0].choreography.burst = { enabled: true, file: "fx/burst1.webm", layer: "above", aboveLighting: true, scale: 1.5, swapDelayMs: 0 };
-  profile.stages[0].choreography.aura = { enabled: true, file: "fx/aura1.webm", layer: "below", aboveLighting: true, scale: 1.5 };
+  profile.stages[0].choreography.burst = { enabled: true, file: "fx/burst1.webm", layer: "above", scale: 1.5, swapDelayMs: 0 };
+  profile.stages[0].choreography.aura = { enabled: true, file: "fx/aura1.webm", layer: "below", scale: 1.5 };
   profile.stages[0].choreography.audio = { sfxFile: "sfx/roar1.ogg", sfxVolume: 0.8, sfxDelayMs: 0, ambientFile: "sfx/loop1.ogg", ambientVolume: 0.5 };
 
-  profile.stages[1].choreography.burst = { enabled: true, file: "fx/burst2.webm", layer: "above", aboveLighting: true, scale: 1.8, swapDelayMs: 0 };
+  profile.stages[1].choreography.burst = { enabled: true, file: "fx/burst2.webm", layer: "above", scale: 1.8, swapDelayMs: 0 };
   profile.stages[1].choreography.audio = { sfxFile: "sfx/roar2.ogg", sfxVolume: 0.9, sfxDelayMs: 0, ambientFile: "", ambientVolume: 0.5 };
 
   await saveActorProfiles(actor, [profile]);
