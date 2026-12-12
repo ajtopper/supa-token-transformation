@@ -21,7 +21,13 @@ import {
   normalizeStage,
   validateAndNormalizeProfile
 } from "../core/schema.mjs";
-import { getActorProfiles, getRuntimeState, saveActorProfiles } from "../core/state-store.mjs";
+import {
+  getActorProfiles,
+  getFavoriteActorIds,
+  getRuntimeState,
+  saveActorProfiles,
+  toggleActorFavorite
+} from "../core/state-store.mjs";
 import { inspectActorAttributeKeys, getSystemPresets } from "../core/schema-inspector.mjs";
 import {
   computeSfxTimelineMetrics,
@@ -109,6 +115,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       setActorFilter: TransformationManagerApp.#onSetActorFilter,
       resetFilters: TransformationManagerApp.#onResetFilters,
       selectActor: TransformationManagerApp.#onSelectActor,
+      toggleFavorite: TransformationManagerApp.#onToggleFavorite,
       selectProfile: TransformationManagerApp.#onSelectProfile,
       newProfile: TransformationManagerApp.#onNewProfile,
       renameProfile: TransformationManagerApp.#onRenameProfile,
@@ -266,10 +273,16 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
 
     const folders = [...new Set(allActors.map((a) => a.folder?.name).filter(Boolean))].sort();
     const types = [...new Set(allActors.map((a) => a.type).filter(Boolean))].sort();
+    const favoriteIds = new Set(getFavoriteActorIds(allActors));
+    const favoriteLabelFor = (isFav) => localize(
+      isFav ? "SUPA_TRANSFORM.Manager.UnfavoriteActor" : "SUPA_TRANSFORM.Manager.FavoriteActor"
+    );
 
     const filteredActors = allActors
       .filter((a) => {
         const profiles = getActorProfiles(a);
+        const isFav = favoriteIds.has(a.id);
+        if (this._actorFilter === "favorites" && !isFav) return false;
         if (this._actorFilter === "withProfiles" && profiles.length === 0) return false;
         if (this._folderFilter && a.folder?.name !== this._folderFilter) return false;
         if (this._typeFilter && a.type !== this._typeFilter) return false;
@@ -279,6 +292,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       .map((a) => {
         const profiles = getActorProfiles(a);
         const state = getRuntimeState(a);
+        const isFav = favoriteIds.has(a.id);
         const profileCountLabel = formatProfileCount(profiles.length);
         const metaParts = [a.folder?.name, a.type].filter(Boolean);
         const metaLabel = metaParts.join(" · ");
@@ -292,12 +306,15 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
           profileCountLabel,
           profileSubtitle: metaLabel ? `${profileCountLabel} · ${metaLabel}` : profileCountLabel,
           hasProfiles: profiles.length > 0,
+          isFavorite: isFav,
+          favoriteLabel: favoriteLabelFor(isFav),
           isSelected: a.id === this._selectedActorId,
           activeBadge: state?.activeStage
             ? format("SUPA_TRANSFORM.Manager.ActiveStageBadge", { index: state.activeStage.stageIndex })
             : null
         };
-      });
+      })
+      .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite));
 
     const selectedActor = allActors.find((a) => a.id === this._selectedActorId) ?? null;
     if (selectedActor && !this._draftProfile) {
@@ -346,13 +363,23 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       searchQuery: this._searchQuery,
       actorFilter: this._actorFilter,
       isFilterAll: this._actorFilter === "all",
+      isFilterFavorites: this._actorFilter === "favorites",
       isFilterWithProfiles: this._actorFilter === "withProfiles",
+      showFavoritesEmptyHint: this._actorFilter === "favorites" && favoriteIds.size === 0,
       folderFilter: this._folderFilter,
       typeFilter: this._typeFilter,
       folders,
       types,
       actors: filteredActors,
-      selectedActor: selectedActor ? { id: selectedActor.id, name: selectedActor.name, img: selectedActor.img } : null,
+      selectedActor: selectedActor
+        ? {
+            id: selectedActor.id,
+            name: selectedActor.name,
+            img: selectedActor.img,
+            isFavorite: favoriteIds.has(selectedActor.id),
+            favoriteLabel: favoriteLabelFor(favoriteIds.has(selectedActor.id))
+          }
+        : null,
       controlledTokenName: controlledToken?.name ?? null,
       controlledTokenBadge: controlledToken
         ? format("SUPA_TRANSFORM.Manager.ControlledTokenBadge", { name: controlledToken.name })
@@ -516,7 +543,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       this._searchQuery = ev.target.value;
       const query = this._searchQuery.trim().toLowerCase();
       let visibleCount = 0;
-      root.querySelectorAll(".supa-actor-list [data-actor-id]").forEach((row) => {
+      root.querySelectorAll(".supa-actor-list [data-actor-row]").forEach((row) => {
         const nameLower = row.dataset.actorName ?? row.textContent?.toLowerCase() ?? "";
         const match = !query || nameLower.includes(query);
         row.hidden = !match;
@@ -960,6 +987,15 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
     if (!actor) return;
     this._syncDraftFromActor(actor, this._selectedProfileId);
+    this.render();
+  }
+
+  static async #onToggleFavorite(_ev, target) {
+    const actorId = target?.dataset?.actorId;
+    if (!actorId) return;
+    this._captureFormIntoDraft();
+    const allActors = globalThis.game?.actors?.contents ?? [];
+    await toggleActorFavorite(actorId, allActors);
     this.render();
   }
 

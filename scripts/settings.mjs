@@ -71,9 +71,17 @@ export function registerModuleSettings(onThemeChange) {
     type: String,
     choices: {
       all: localize("SUPA_TRANSFORM.Manager.FilterAll"),
+      favorites: localize("SUPA_TRANSFORM.Manager.FilterFavorites"),
       withProfiles: localize("SUPA_TRANSFORM.Manager.FilterWithProfiles")
     },
     default: "all"
+  });
+
+  settings.register(MODULE_ID, SETTINGS.FAVORITE_ACTORS, {
+    scope: "world",
+    config: false,
+    type: Array,
+    default: []
   });
 
   settings.register(MODULE_ID, SETTINGS.LINKED_TOKEN_SYNC_SCOPE, {

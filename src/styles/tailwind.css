@@ -554,3 +554,22 @@
   opacity: 0.85;
   font-size: 0.9rem;
 }
+
+/* Favorite Actor star buttons (sidebar & selected actor header) */
+.supa-token-transformation .supa-fav-btn {
+  color: color-mix(in oklab, var(--color-base-content) 42%, transparent);
+  transition: color 150ms ease, transform 150ms ease, opacity 150ms ease;
+}
+
+.supa-token-transformation .supa-actor-row:hover .supa-fav-btn:not(.is-favorite),
+.supa-token-transformation .supa-fav-btn:hover {
+  color: var(--color-base-content);
+}
+
+.supa-token-transformation .supa-fav-btn.is-favorite {
+  color: var(--color-primary);
+}
+
+.supa-token-transformation .supa-fav-btn.is-favorite:hover {
+  color: color-mix(in oklab, var(--color-primary) 82%, var(--color-base-content));
+}

@@ -5,6 +5,17 @@
       <div class="min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="font-bold text-sm truncate">{{selectedActor.name}}</span>
+          <button
+            type="button"
+            class="btn btn-xs btn-ghost px-1 shrink-0 supa-fav-btn {{#if selectedActor.isFavorite}}is-favorite{{/if}}"
+            data-action="toggleFavorite"
+            data-actor-id="{{selectedActor.id}}"
+            aria-pressed="{{#if selectedActor.isFavorite}}true{{else}}false{{/if}}"
+            aria-label="{{selectedActor.favoriteLabel}}"
+            data-tooltip="{{selectedActor.favoriteLabel}}"
+          >
+            <i class="{{#if selectedActor.isFavorite}}fa-solid{{else}}fa-regular{{/if}} fa-star" aria-hidden="true"></i>
+          </button>
           <span class="badge badge-xs {{#if isBaseActive}}badge-outline border-base-content/30 bg-base-300/70{{else}}badge-primary{{/if}} supa-num">{{activeStageBadge}}</span>
         </div>
         {{#if controlledTokenBadge}}

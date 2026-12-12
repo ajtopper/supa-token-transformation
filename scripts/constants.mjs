@@ -17,6 +17,7 @@ export const SETTINGS = Object.freeze({
   ENABLE_TOKEN_HUD_BUTTON: "enableTokenHudButton",
   ENABLE_ACTOR_SHEET_BUTTON: "enableActorSheetButton",
   DEFAULT_MANAGER_FILTER: "defaultManagerFilter",
+  FAVORITE_ACTORS: "favoriteActors",
   LINKED_TOKEN_SYNC_SCOPE: "linkedTokenSyncScope",
   SHOW_TRANSFORM_NOTIFICATIONS: "showTransformNotifications",
   AUTO_GENERATE_MACROS: "autoGenerateMacros",
