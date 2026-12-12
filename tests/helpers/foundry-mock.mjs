@@ -244,6 +244,7 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
   const notifications = { info: [], warn: [], error: [] };
   const sequencerCalls = [];
   const endedEffects = [];
+  const endedSounds = [];
   const socketCalls = [];
   const panCalls = [];
 
@@ -423,6 +424,12 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
         endedEffects.push(query);
         return true;
       }
+    },
+    SoundManager: {
+      endSounds: async (query) => {
+        endedSounds.push(query);
+        return true;
+      }
     }
   };
 
@@ -529,6 +536,7 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
     notifications,
     sequencerCalls,
     endedEffects,
+    endedSounds,
     socketCalls,
     panCalls,
     mockScene,

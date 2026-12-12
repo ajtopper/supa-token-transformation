@@ -26,11 +26,13 @@ import {
   computeSfxTimelineMetrics,
   createChoreographyAdapter,
   formatDurationMs,
+  getCachedAudioWaveform,
   getEffectiveAudioVolume,
+  getFallbackWaveformBars,
   isAnimatedImageCaveatPath,
   isVideoMediaPath,
   playLocalFoundrySound,
-  probeAudioDurationMs,
+  probeAudioWaveform,
   resolvePreviewMediaPath,
   resolveSfxPlaybackRange,
   scheduleSoundPlaybackEnvelope
@@ -132,6 +134,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       applyPresetKey: TransformationManagerApp.#onApplyPresetKey,
       browseFile: TransformationManagerApp.#onBrowseFile,
       previewMedia: TransformationManagerApp.#onPreviewMedia,
+      markSfxPoint: TransformationManagerApp.#onMarkSfxPoint,
       resetSfxRange: TransformationManagerApp.#onResetSfxRange,
       openTokenizer: TransformationManagerApp.#onOpenTokenizer,
       discardChanges: TransformationManagerApp.#onDiscardChanges
@@ -164,6 +167,8 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this._draftProfile = null;
     this._isDirty = false;
     this._mediaPreviews = new Map();
+    this._sfxPlayheadState = null;
+    this._lastScrubMs = 0;
   }
 
   render(options) {
@@ -221,16 +226,25 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this._isDirty = false;
   }
 
-  async _resolveLiveTokenDoc(actor) {
-    if (this._selectedTokenUuid && globalThis.fromUuid) {
-      const doc = await globalThis.fromUuid(this._selectedTokenUuid);
-      if (doc && (!actor || doc.actorId === actor.id)) return doc;
-    }
+  async _resolveLiveTokenDoc(actor, { preferTransformed = false } = {}) {
     const controlled = (globalThis.canvas?.tokens?.controlled ?? [])
       .map((t) => t.document ?? t)
       .find((d) => !actor || d.actorId === actor.id);
     if (controlled) return controlled;
-    const matches = await resolveTargetTokens({ actorUuid: actor?.uuid });
+
+    if (this._selectedTokenUuid && globalThis.fromUuid) {
+      const doc = await globalThis.fromUuid(this._selectedTokenUuid);
+      if (doc && (!actor || doc.actorId === actor.id)) return doc;
+    }
+
+    if (preferTransformed && actor) {
+      const sceneTokens = (globalThis.canvas?.scene?.tokens ?? []).filter((d) => d.actorId === actor.id);
+      const transformed = sceneTokens.filter((d) => Boolean(getRuntimeState(d)?.baseState));
+      if (transformed.length === 1) return transformed[0];
+    }
+
+    const silentFallback = Boolean(preferTransformed && actor && getRuntimeState(actor)?.baseState);
+    const matches = await resolveTargetTokens({ actorUuid: actor?.uuid, silent: silentFallback });
     return matches[0] ?? null;
   }
 
@@ -284,8 +298,17 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       .map((t) => t.document ?? t)
       .find((d) => !selectedActor || d.actorId === selectedActor.id) ?? null;
 
-    const runtimeState = controlledToken
-      ? getRuntimeState(controlledToken)
+    const sceneActorTokens = selectedActor
+      ? (globalThis.canvas?.scene?.tokens ?? []).filter((d) => d.actorId === selectedActor.id)
+      : [];
+    const activeToken = controlledToken
+      ?? (sceneActorTokens.length === 1
+        ? sceneActorTokens[0]
+        : sceneActorTokens.find((d) => Boolean(getRuntimeState(d)?.activeStage)))
+      ?? null;
+
+    const runtimeState = activeToken
+      ? getRuntimeState(activeToken)
       : (selectedActor ? getRuntimeState(selectedActor) : null);
     const activeStageRef = runtimeState?.activeStage ?? null;
 
@@ -374,22 +397,41 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       ...(() => {
         const audio = editingStage?.choreography?.audio ?? {};
         const metrics = computeSfxTimelineMetrics(audio);
+        const cachedWave = getCachedAudioWaveform(audio.sfxFile);
+        const bars = (cachedWave?.peaks ?? getFallbackWaveformBars()).map((height, idx, arr) => {
+          const posPct = ((idx + 0.5) / arr.length) * 100;
+          return {
+            height,
+            inRange: posPct >= metrics.inPct && posPct <= metrics.outPct
+          };
+        });
+        const formatSec = (ms) => `${(Math.max(0, Number(ms) || 0) / 1000).toFixed(2)}s`;
         return {
           sfxTimelineTotalMs: metrics.timelineTotalMs,
           sfxInPct: metrics.inPct,
           sfxOutPct: metrics.outPct,
+          sfxRightDimWidthPct: Number(Math.max(0, 100 - metrics.outPct).toFixed(3)),
           sfxRangeWidthPct: metrics.rangeWidthPct,
           sfxFadeWidthPct: metrics.fadeWidthPct,
           sfxFadeStartPct: metrics.fadeStartPct,
-          sfxInLabel: formatDurationMs(metrics.startMs) || "0.00s (0 ms)",
-          sfxOutLabel: formatDurationMs(metrics.endMs),
+          sfxWaveformBars: bars,
+          sfxInLabel: formatSec(metrics.startMs),
+          sfxOutLabel: formatSec(metrics.endMs),
           sfxClipDurationLabel: formatDurationMs(metrics.clipDurationMs),
+          sfxClipSecondsLabel: formatSec(metrics.clipDurationMs),
           sfxTimelineTotalLabel: formatDurationMs(metrics.timelineTotalMs),
+          sfxTimelineTotalSeconds: formatSec(metrics.timelineTotalMs),
+          sfxSourceDurationTooltip: metrics.sourceMs > 0
+            ? format("SUPA_TRANSFORM.Choreography.SfxLoadedDuration", { duration: formatDurationMs(metrics.sourceMs) })
+            : "",
           sfxSourceDurationLabel: metrics.sourceMs > 0
             ? format("SUPA_TRANSFORM.Choreography.SfxLoadedDuration", { duration: formatDurationMs(metrics.sourceMs) })
             : (audio.sfxFile
                 ? localize("SUPA_TRANSFORM.Choreography.SfxDurationUnknown")
-                : "")
+                : ""),
+          sfxSourceShortLabel: metrics.sourceMs > 0
+            ? formatSec(metrics.sourceMs)
+            : (audio.sfxFile ? "..." : "")
         };
       })(),
       hasTokenizer2: Boolean(
@@ -492,80 +534,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     };
 
     const syncSfxDurationUi = (nextSourceMs, nextStartMs, nextEndMs) => {
-      const sourceInput = root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]');
-      const readoutEl = root.querySelector("[data-sfx-source-duration]");
-      const startInputEl = root.querySelector('[name="stage.choreography.audio.sfxStartMs"]');
-      const endInputEl = root.querySelector('[name="stage.choreography.audio.sfxEndMs"]');
-      const fadeCbEl = root.querySelector('[name="stage.choreography.audio.sfxFadeOut"]');
-      const fadeMsEl = root.querySelector('[name="stage.choreography.audio.sfxFadeOutMs"]');
-
-      if (sourceInput) sourceInput.value = nextSourceMs > 0 ? String(nextSourceMs) : "";
-      if (readoutEl) {
-        const fileVal = root.querySelector('[name="stage.choreography.audio.sfxFile"]')?.value?.trim();
-        if (nextSourceMs > 0) {
-          readoutEl.textContent = format("SUPA_TRANSFORM.Choreography.SfxLoadedDuration", {
-            duration: formatDurationMs(nextSourceMs)
-          });
-          readoutEl.classList.remove("hidden");
-        } else if (fileVal) {
-          readoutEl.textContent = localize("SUPA_TRANSFORM.Choreography.SfxDurationUnknown");
-          readoutEl.classList.remove("hidden");
-        } else {
-          readoutEl.textContent = "";
-          readoutEl.classList.add("hidden");
-        }
-      }
-
-      const m = computeSfxTimelineMetrics({
-        sfxSourceDurationMs: nextSourceMs,
-        sfxStartMs: nextStartMs ?? startInputEl?.value,
-        sfxEndMs: nextEndMs ?? endInputEl?.value,
-        sfxFadeOut: Boolean(fadeCbEl?.checked),
-        sfxFadeOutMs: fadeMsEl?.value
-      });
-
-      if (startInputEl) {
-        startInputEl.max = String(Math.max(0, m.endMs - 50));
-        if (nextStartMs !== undefined) startInputEl.value = String(m.startMs);
-      }
-      if (endInputEl) {
-        endInputEl.max = String(m.timelineTotalMs);
-        if (nextEndMs !== undefined) endInputEl.value = String(m.endMs);
-      }
-
-      const rangeFill = root.querySelector("[data-sfx-range-fill]");
-      if (rangeFill) {
-        rangeFill.style.left = `${m.inPct}%`;
-        rangeFill.style.width = `${m.rangeWidthPct}%`;
-      }
-      const fadeFill = root.querySelector("[data-sfx-fade-fill]");
-      if (fadeFill) {
-        fadeFill.classList.toggle("hidden", m.fadeWidthPct <= 0);
-        fadeFill.style.left = `${m.fadeStartPct}%`;
-        fadeFill.style.width = `${m.fadeWidthPct}%`;
-      }
-      const inHandle = root.querySelector('[data-sfx-handle="in"]');
-      if (inHandle) {
-        inHandle.style.left = `${m.inPct}%`;
-        inHandle.setAttribute("aria-valuemax", String(Math.max(0, m.endMs - 50)));
-        inHandle.setAttribute("aria-valuenow", String(m.startMs));
-        inHandle.setAttribute("aria-valuetext", formatDurationMs(m.startMs) || "0.00s (0 ms)");
-      }
-      const outHandle = root.querySelector('[data-sfx-handle="out"]');
-      if (outHandle) {
-        outHandle.style.left = `${m.outPct}%`;
-        outHandle.setAttribute("aria-valuemin", String(m.startMs + 50));
-        outHandle.setAttribute("aria-valuemax", String(m.timelineTotalMs));
-        outHandle.setAttribute("aria-valuenow", String(m.endMs));
-        outHandle.setAttribute("aria-valuetext", formatDurationMs(m.endMs));
-      }
-
-      const inReadout = root.querySelector("[data-sfx-in-readout]");
-      if (inReadout) inReadout.textContent = formatDurationMs(m.startMs) || "0.00s (0 ms)";
-      const outReadout = root.querySelector("[data-sfx-out-readout]");
-      if (outReadout) outReadout.textContent = formatDurationMs(m.endMs);
-      const clipReadout = root.querySelector("[data-sfx-clip-readout]");
-      if (clipReadout) clipReadout.textContent = `${formatDurationMs(m.clipDurationMs)} / ${formatDurationMs(m.timelineTotalMs)}`;
+      this._syncSfxTimelineDom(nextSourceMs, nextStartMs, nextEndMs);
     };
 
     const refreshSfxProbe = async (fileSrc, { markDirty = false } = {}) => {
@@ -573,20 +542,22 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       if (!trimmed) {
         const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
         if (st?.choreography?.audio) st.choreography.audio.sfxSourceDurationMs = null;
+        this._renderSfxWaveformBars(getFallbackWaveformBars());
         syncSfxDurationUi(0);
         return;
       }
       const readoutEl = root.querySelector("[data-sfx-source-duration]");
       if (readoutEl && !Number(root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value)) {
-        readoutEl.textContent = localize("SUPA_TRANSFORM.Choreography.SfxReadingDuration");
+        readoutEl.textContent = "...";
         readoutEl.classList.remove("hidden");
       }
-      const probedMs = await probeAudioDurationMs(trimmed);
+      const { durationMs: probedMs, peaks } = await probeAudioWaveform(trimmed);
       if (!this.element || root.querySelector('[name="stage.choreography.audio.sfxFile"]')?.value?.trim() !== trimmed) {
         return;
       }
+      this._renderSfxWaveformBars(peaks);
       const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
-      if (st?.choreography?.audio) {
+      if (st?.choreography?.audio && probedMs) {
         st.choreography.audio.sfxSourceDurationMs = probedMs;
       }
       const startInputEl = root.querySelector('[name="stage.choreography.audio.sfxStartMs"]');
@@ -611,7 +582,8 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
         }
         if (markDirty) markDirtyUi();
       }
-      syncSfxDurationUi(probedMs ?? 0, nextStart, nextEnd);
+      const effectiveSourceMs = probedMs ?? (Number(root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value) || 0);
+      syncSfxDurationUi(effectiveSourceMs, nextStart, nextEnd);
     };
 
     const timelineEl = root.querySelector("[data-sfx-timeline]");
@@ -674,11 +646,9 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
         if (!rect.width) return;
         const ratio = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
         const totalMs = getTimelineTotal();
-        const clickMs = ratio * totalMs;
-        const curStart = Number(root.querySelector('[name="stage.choreography.audio.sfxStartMs"]')?.value) || 0;
-        const curEnd = Number(root.querySelector('[name="stage.choreography.audio.sfxEndMs"]')?.value) || totalMs;
-        const nearest = Math.abs(clickMs - curStart) <= Math.abs(clickMs - curEnd) ? "in" : "out";
-        startDrag(nearest, ev);
+        const clickMs = Math.round(ratio * totalMs);
+        this._lastScrubMs = clickMs;
+        void this._auditionSfxFrom({ kind: "sfxFull", startMs: clickMs });
       });
 
       timelineEl.querySelectorAll("[data-sfx-handle]").forEach((handle) => {
@@ -711,8 +681,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     }
 
     const initialSfxFile = root.querySelector('[name="stage.choreography.audio.sfxFile"]')?.value?.trim();
-    const initialSourceMs = Number(root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value) || 0;
-    if (initialSfxFile && initialSourceMs <= 0) {
+    if (initialSfxFile && !getCachedAudioWaveform(initialSfxFile)) {
       void refreshSfxProbe(initialSfxFile, { markDirty: false });
     }
 
@@ -764,8 +733,9 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
         }
         if (el.matches?.("[data-toggle-section]")) {
           const key = el.dataset.toggleSection;
-          const body = root.querySelector(`[data-toggle-body="${key}"]`);
-          body?.classList.toggle("hidden", !el.checked);
+          root.querySelectorAll(`[data-toggle-body="${key}"]`).forEach((body) => {
+            body.classList.toggle("hidden", !el.checked);
+          });
           const badge = root.querySelector(`[data-toggle-badge="${key}"]`);
           if (badge) {
             badge.textContent = el.checked
@@ -1208,9 +1178,9 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
   static async #onRevertBase() {
     if (!(await this._confirmLeaveDirty("trigger"))) return;
     const actor = globalThis.game?.actors?.get?.(this._selectedActorId);
-    const tokenDoc = await this._resolveLiveTokenDoc(actor);
-    if (!tokenDoc) return;
-    await revertToBase({ tokenDoc, choreographyAdapter: createChoreographyAdapter() });
+    const tokenDoc = await this._resolveLiveTokenDoc(actor, { preferTransformed: true });
+    if (!tokenDoc && !actor) return;
+    await revertToBase({ tokenDoc, actor, choreographyAdapter: createChoreographyAdapter() });
     this.render();
   }
 
@@ -1395,6 +1365,249 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     }
   }
 
+  _renderSfxWaveformBars(peaks = []) {
+    const waveEl = this.element?.querySelector?.("[data-sfx-waveform]");
+    if (!waveEl) return;
+    const bars = Array.isArray(peaks) && peaks.length > 0 ? peaks : getFallbackWaveformBars();
+    waveEl.innerHTML = bars
+      .map((h) => `<span class="supa-sfx-wave-bar" style="height: ${Math.max(12, Math.min(100, Number(h) || 35))}%"></span>`)
+      .join("");
+  }
+
+  _syncSfxTimelineDom(nextSourceMs, nextStartMs, nextEndMs) {
+    const root = this.element;
+    if (!root?.querySelector) return;
+
+    const sourceInput = root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]');
+    const readoutEl = root.querySelector("[data-sfx-source-duration]");
+    const startInputEl = root.querySelector('[name="stage.choreography.audio.sfxStartMs"]');
+    const endInputEl = root.querySelector('[name="stage.choreography.audio.sfxEndMs"]');
+    const fadeCbEl = root.querySelector('[name="stage.choreography.audio.sfxFadeOut"]');
+    const fadeMsEl = root.querySelector('[name="stage.choreography.audio.sfxFadeOutMs"]');
+
+    if (sourceInput) sourceInput.value = nextSourceMs > 0 ? String(nextSourceMs) : "";
+    const formatSec = (ms) => `${(Math.max(0, Number(ms) || 0) / 1000).toFixed(2)}s`;
+
+    if (readoutEl) {
+      const fileVal = root.querySelector('[name="stage.choreography.audio.sfxFile"]')?.value?.trim();
+      if (nextSourceMs > 0) {
+        readoutEl.textContent = formatSec(nextSourceMs);
+        readoutEl.setAttribute("data-tooltip", format("SUPA_TRANSFORM.Choreography.SfxLoadedDuration", {
+          duration: formatDurationMs(nextSourceMs)
+        }));
+        readoutEl.classList.remove("hidden");
+      } else if (fileVal) {
+        readoutEl.textContent = "...";
+        readoutEl.setAttribute("data-tooltip", localize("SUPA_TRANSFORM.Choreography.SfxDurationUnknown"));
+        readoutEl.classList.remove("hidden");
+      } else {
+        readoutEl.textContent = "";
+        readoutEl.removeAttribute?.("data-tooltip");
+        readoutEl.classList.add("hidden");
+      }
+    }
+
+    const m = computeSfxTimelineMetrics({
+      sfxSourceDurationMs: nextSourceMs,
+      sfxStartMs: nextStartMs ?? startInputEl?.value,
+      sfxEndMs: nextEndMs ?? endInputEl?.value,
+      sfxFadeOut: Boolean(fadeCbEl?.checked),
+      sfxFadeOutMs: fadeMsEl?.value
+    });
+
+    if (startInputEl) {
+      startInputEl.max = String(Math.max(0, m.endMs - 50));
+      if (nextStartMs !== undefined) startInputEl.value = String(m.startMs);
+    }
+    if (endInputEl) {
+      endInputEl.max = String(m.timelineTotalMs);
+      if (nextEndMs !== undefined) endInputEl.value = String(m.endMs);
+    }
+
+    const dimLeft = root.querySelector("[data-sfx-dim-left]");
+    if (dimLeft) dimLeft.style.width = `${m.inPct}%`;
+    const dimRight = root.querySelector("[data-sfx-dim-right]");
+    if (dimRight) {
+      dimRight.style.left = `${m.outPct}%`;
+      dimRight.style.width = `${Math.max(0, 100 - m.outPct).toFixed(3)}%`;
+    }
+
+    const rangeFill = root.querySelector("[data-sfx-range-fill]");
+    if (rangeFill) {
+      rangeFill.style.left = `${m.inPct}%`;
+      rangeFill.style.width = `${m.rangeWidthPct}%`;
+    }
+    const fadeFill = root.querySelector("[data-sfx-fade-fill]");
+    if (fadeFill) {
+      fadeFill.classList.toggle("hidden", m.fadeWidthPct <= 0);
+      fadeFill.style.left = `${m.fadeStartPct}%`;
+      fadeFill.style.width = `${m.fadeWidthPct}%`;
+    }
+
+    const waveBars = root.querySelectorAll("[data-sfx-waveform] .supa-sfx-wave-bar");
+    const totalBars = waveBars.length;
+    waveBars.forEach((bar, idx) => {
+      const posPct = ((idx + 0.5) / totalBars) * 100;
+      bar.classList.toggle("supa-sfx-wave-active", posPct >= m.inPct && posPct <= m.outPct);
+    });
+
+    const inHandle = root.querySelector('[data-sfx-handle="in"]');
+    if (inHandle) {
+      inHandle.style.left = `${m.inPct}%`;
+      inHandle.setAttribute("aria-valuemax", String(Math.max(0, m.endMs - 50)));
+      inHandle.setAttribute("aria-valuenow", String(m.startMs));
+      inHandle.setAttribute("aria-valuetext", formatSec(m.startMs));
+    }
+    const outHandle = root.querySelector('[data-sfx-handle="out"]');
+    if (outHandle) {
+      outHandle.style.left = `${m.outPct}%`;
+      outHandle.setAttribute("aria-valuemin", String(m.startMs + 50));
+      outHandle.setAttribute("aria-valuemax", String(m.timelineTotalMs));
+      outHandle.setAttribute("aria-valuenow", String(m.endMs));
+      outHandle.setAttribute("aria-valuetext", formatSec(m.endMs));
+    }
+
+    const inReadout = root.querySelector("[data-sfx-in-readout]");
+    if (inReadout) inReadout.textContent = formatSec(m.startMs);
+    const outReadout = root.querySelector("[data-sfx-out-readout]");
+    if (outReadout) outReadout.textContent = formatSec(m.endMs);
+    const clipReadout = root.querySelector("[data-sfx-clip-readout]");
+    if (clipReadout) clipReadout.textContent = `${formatSec(m.clipDurationMs)} / ${formatSec(m.timelineTotalMs)}`;
+  }
+
+  async _auditionSfxFrom({ kind = "sfxFull", startMs = null } = {}) {
+    const root = this.element;
+    const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
+    const ch = st?.choreography ?? {};
+    const rawSrc = (
+      root?.querySelector?.('[name="stage.choreography.audio.sfxFile"]')?.value
+      ?? ch.audio?.sfxFile
+      ?? ""
+    ).trim();
+    if (!rawSrc) {
+      globalThis.ui?.notifications?.warn?.(localize("SUPA_TRANSFORM.Notifications.PreviewNoFile"));
+      return;
+    }
+
+    // Playing either sfx or sfxFull stops the other so two copies of the SFX never overlap
+    this._stopMediaPreview("sfx");
+    this._stopMediaPreview("sfxFull");
+
+    const resolvedSrc = resolvePreviewMediaPath(rawSrc);
+    const rawVol = root?.querySelector?.('[name="stage.choreography.audio.sfxVolume"]')?.value ?? ch.audio?.sfxVolume ?? 0.8;
+    const effectiveVolume = getEffectiveAudioVolume(rawVol);
+    if (effectiveVolume <= 0) return;
+
+    const sourceMs = Number(root?.querySelector?.('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value ?? ch.audio?.sfxSourceDurationMs) || 0;
+    const startInputVal = root?.querySelector?.('[name="stage.choreography.audio.sfxStartMs"]')?.value ?? ch.audio?.sfxStartMs;
+    const endInputVal = root?.querySelector?.('[name="stage.choreography.audio.sfxEndMs"]')?.value ?? ch.audio?.sfxEndMs;
+
+    let effStartMs = 0;
+    let maxDurationMs = 0;
+    let fadeOut = false;
+    let fadeOutMs = 0;
+
+    if (kind === "sfx") {
+      const limitCb = root?.querySelector?.('[name="stage.choreography.audio.sfxMaxDurationEnabled"]');
+      const limitEnabled = limitCb ? Boolean(limitCb.checked) : Boolean(ch.audio?.sfxMaxDurationEnabled);
+      const range = resolveSfxPlaybackRange(
+        {
+          sfxMaxDurationEnabled: limitEnabled,
+          sfxStartMs: startInputVal,
+          sfxEndMs: endInputVal,
+          sfxMaxDurationMs: ch.audio?.sfxMaxDurationMs,
+          sfxSourceDurationMs: sourceMs
+        },
+        sourceMs
+      );
+      effStartMs = range.startMs;
+      maxDurationMs = range.clipDurationMs;
+      const fadeCb = root?.querySelector?.('[name="stage.choreography.audio.sfxFadeOut"]');
+      fadeOut = fadeCb ? Boolean(fadeCb.checked) : Boolean(ch.audio?.sfxFadeOut);
+      fadeOutMs = fadeOut
+        ? Math.max(0, Number(root?.querySelector?.('[name="stage.choreography.audio.sfxFadeOutMs"]')?.value ?? ch.audio?.sfxFadeOutMs) || 0)
+        : 0;
+    } else {
+      effStartMs = Math.max(0, Number(startMs) || 0);
+    }
+
+    const timelineMetrics = computeSfxTimelineMetrics({
+      sfxSourceDurationMs: sourceMs,
+      sfxStartMs: startInputVal,
+      sfxEndMs: endInputVal,
+      sfxFadeOut: fadeOut,
+      sfxFadeOutMs: fadeOutMs
+    });
+
+    const sound = await playLocalFoundrySound({
+      src: resolvedSrc,
+      volume: effectiveVolume,
+      loop: false,
+      startMs: effStartMs
+    });
+    if (!sound) return;
+
+    let rafId = null;
+    const playheadEl = root?.querySelector?.("[data-sfx-playhead]");
+    const liveTimeEl = root?.querySelector?.("[data-sfx-live-time]");
+    const formatSec = (ms) => `${(Math.max(0, Number(ms) || 0) / 1000).toFixed(2)}s`;
+    const trackMs = Number.isFinite(sound.duration) && sound.duration > 0 ? sound.duration * 1000 : 0;
+    const animTotalMs = trackMs || timelineMetrics.timelineTotalMs;
+    const spanMs = maxDurationMs > 0 ? maxDurationMs : Math.max(0, animTotalMs - effStartMs);
+    const startedAtPerf = globalThis.performance?.now?.() ?? Date.now();
+    this._sfxPlayheadState = { startedAtPerf, startMs: effStartMs, totalMs: animTotalMs };
+
+    const stopPlayhead = () => {
+      this._sfxPlayheadState = null;
+      if (rafId !== null && typeof globalThis.cancelAnimationFrame === "function") {
+        globalThis.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (playheadEl) playheadEl.classList.add("hidden");
+      if (liveTimeEl) liveTimeEl.textContent = "";
+    };
+
+    const cancelEnvelope = scheduleSoundPlaybackEnvelope(sound, {
+      volume: effectiveVolume,
+      startMs: effStartMs,
+      maxDurationMs,
+      fadeOut,
+      fadeOutMs,
+      onEnded: () => this._stopMediaPreview(kind)
+    });
+
+    if (playheadEl && animTotalMs > 0 && spanMs > 0 && typeof globalThis.requestAnimationFrame === "function") {
+      playheadEl.style.left = `${Math.min(100, (effStartMs / animTotalMs) * 100)}%`;
+      playheadEl.classList.remove("hidden");
+      const tick = () => {
+        if (!this._mediaPreviews?.has(kind)) return;
+        const now = globalThis.performance?.now?.() ?? Date.now();
+        const elapsed = Math.min(spanMs, Math.max(0, now - startedAtPerf));
+        const curMs = effStartMs + elapsed;
+        const pct = Math.min(100, (curMs / animTotalMs) * 100);
+        playheadEl.style.left = `${pct.toFixed(3)}%`;
+        if (liveTimeEl) liveTimeEl.textContent = formatSec(curMs);
+        if (elapsed < spanMs) rafId = globalThis.requestAnimationFrame(tick);
+      };
+      rafId = globalThis.requestAnimationFrame(tick);
+    }
+
+    const onSoundEnd = () => this._stopMediaPreview(kind);
+    sound.addEventListener?.("end", onSoundEnd);
+    sound.addEventListener?.("stop", onSoundEnd);
+
+    this._mediaPreviews.set(kind, {
+      stop: () => {
+        stopPlayhead();
+        cancelEnvelope?.();
+        sound.removeEventListener?.("end", onSoundEnd);
+        sound.removeEventListener?.("stop", onSoundEnd);
+        if (sound.playing !== false) sound.stop?.();
+      }
+    });
+    this._setPreviewButtonState(kind, true);
+  }
+
   static async #onPreviewMedia(_ev, target) {
     const kind = target?.dataset?.previewKind;
     if (!kind) return;
@@ -1404,19 +1617,22 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       return;
     }
 
+    if (kind === "sfx" || kind === "sfxFull") {
+      await this._auditionSfxFrom({ kind });
+      return;
+    }
+
     const root = this.element;
     const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
     const ch = st?.choreography ?? {};
     const fieldNameByKind = {
       burst: "stage.choreography.burst.file",
       aura: "stage.choreography.aura.file",
-      sfx: "stage.choreography.audio.sfxFile",
       ambient: "stage.choreography.audio.ambientFile"
     };
     const defaultValueByKind = {
       burst: ch.burst?.file,
       aura: ch.aura?.file,
-      sfx: ch.audio?.sfxFile,
       ambient: ch.audio?.ambientFile
     };
 
@@ -1433,101 +1649,18 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
 
     const resolvedSrc = resolvePreviewMediaPath(rawSrc);
 
-    if (kind === "sfx" || kind === "ambient") {
-      const rawVol = kind === "sfx"
-        ? (root?.querySelector?.('[name="stage.choreography.audio.sfxVolume"]')?.value ?? ch.audio?.sfxVolume ?? 0.8)
-        : (root?.querySelector?.('[name="stage.choreography.audio.ambientVolume"]')?.value ?? ch.audio?.ambientVolume ?? 0.5);
+    if (kind === "ambient") {
+      const rawVol = root?.querySelector?.('[name="stage.choreography.audio.ambientVolume"]')?.value ?? ch.audio?.ambientVolume ?? 0.5;
       const effectiveVolume = getEffectiveAudioVolume(rawVol);
       if (effectiveVolume <= 0) return;
-
-      let startMs = 0;
-      let maxDurationMs = 0;
-      let fadeOut = false;
-      let fadeOutMs = 0;
-      let timelineMetrics = null;
-
-      if (kind === "sfx") {
-        const limitCb = root?.querySelector?.('[name="stage.choreography.audio.sfxMaxDurationEnabled"]');
-        const limitEnabled = limitCb ? Boolean(limitCb.checked) : Boolean(ch.audio?.sfxMaxDurationEnabled);
-        const sourceMs = Number(root?.querySelector?.('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value ?? ch.audio?.sfxSourceDurationMs) || 0;
-        const startInputVal = root?.querySelector?.('[name="stage.choreography.audio.sfxStartMs"]')?.value ?? ch.audio?.sfxStartMs;
-        const endInputVal = root?.querySelector?.('[name="stage.choreography.audio.sfxEndMs"]')?.value ?? ch.audio?.sfxEndMs;
-        const range = resolveSfxPlaybackRange(
-          {
-            sfxMaxDurationEnabled: limitEnabled,
-            sfxStartMs: startInputVal,
-            sfxEndMs: endInputVal,
-            sfxMaxDurationMs: ch.audio?.sfxMaxDurationMs,
-            sfxSourceDurationMs: sourceMs
-          },
-          sourceMs
-        );
-        startMs = range.startMs;
-        maxDurationMs = range.clipDurationMs;
-
-        const fadeCb = root?.querySelector?.('[name="stage.choreography.audio.sfxFadeOut"]');
-        fadeOut = fadeCb ? Boolean(fadeCb.checked) : Boolean(ch.audio?.sfxFadeOut);
-        fadeOutMs = fadeOut
-          ? Math.max(0, Number(root?.querySelector?.('[name="stage.choreography.audio.sfxFadeOutMs"]')?.value ?? ch.audio?.sfxFadeOutMs) || 0)
-          : 0;
-        timelineMetrics = computeSfxTimelineMetrics({
-          sfxSourceDurationMs: sourceMs,
-          sfxStartMs: startInputVal,
-          sfxEndMs: endInputVal,
-          sfxFadeOut: fadeOut,
-          sfxFadeOutMs: fadeOutMs
-        });
-      }
 
       const sound = await playLocalFoundrySound({
         src: resolvedSrc,
         volume: effectiveVolume,
-        loop: kind === "ambient",
-        startMs
+        loop: true,
+        startMs: 0
       });
       if (!sound) return;
-
-      let cancelEnvelope = null;
-      let rafId = null;
-      const playheadEl = kind === "sfx" ? root?.querySelector?.("[data-sfx-playhead]") : null;
-      const stopPlayhead = () => {
-        if (rafId !== null && typeof globalThis.cancelAnimationFrame === "function") {
-          globalThis.cancelAnimationFrame(rafId);
-          rafId = null;
-        }
-        if (playheadEl) playheadEl.classList.add("hidden");
-      };
-
-      if (kind === "sfx") {
-        cancelEnvelope = scheduleSoundPlaybackEnvelope(sound, {
-          volume: effectiveVolume,
-          startMs,
-          maxDurationMs,
-          fadeOut,
-          fadeOutMs,
-          onEnded: () => this._stopMediaPreview(kind)
-        });
-
-        const trackMs = Number.isFinite(sound.duration) && sound.duration > 0 ? sound.duration * 1000 : 0;
-        const animTotalMs = timelineMetrics?.timelineTotalMs || trackMs;
-        const spanMs = maxDurationMs > 0
-          ? maxDurationMs
-          : Math.max(0, (trackMs || animTotalMs) - startMs);
-        if (playheadEl && animTotalMs > 0 && spanMs > 0 && typeof globalThis.requestAnimationFrame === "function") {
-          const startedAt = globalThis.performance?.now?.() ?? Date.now();
-          playheadEl.style.left = `${Math.min(100, (startMs / animTotalMs) * 100)}%`;
-          playheadEl.classList.remove("hidden");
-          const tick = () => {
-            if (!this._mediaPreviews?.has(kind)) return;
-            const now = globalThis.performance?.now?.() ?? Date.now();
-            const elapsed = Math.min(spanMs, Math.max(0, now - startedAt));
-            const pct = Math.min(100, ((startMs + elapsed) / animTotalMs) * 100);
-            playheadEl.style.left = `${pct.toFixed(3)}%`;
-            if (elapsed < spanMs) rafId = globalThis.requestAnimationFrame(tick);
-          };
-          rafId = globalThis.requestAnimationFrame(tick);
-        }
-      }
 
       const onSoundEnd = () => this._stopMediaPreview(kind);
       sound.addEventListener?.("end", onSoundEnd);
@@ -1535,8 +1668,6 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
 
       this._mediaPreviews.set(kind, {
         stop: () => {
-          stopPlayhead();
-          cancelEnvelope?.();
           sound.removeEventListener?.("end", onSoundEnd);
           sound.removeEventListener?.("stop", onSoundEnd);
           if (sound.playing !== false) sound.stop?.();
@@ -1591,6 +1722,47 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this._setPreviewButtonState(kind, true);
   }
 
+  static #onMarkSfxPoint(_ev, target) {
+    const which = target?.dataset?.markKind;
+    if (which !== "in" && which !== "out") return;
+    const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
+    const root = this.element;
+    const sourceMs = Number(
+      root?.querySelector?.('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value
+      ?? st?.choreography?.audio?.sfxSourceDurationMs
+    ) || 0;
+    const totalMs = sourceMs > 0 ? sourceMs : 10000;
+
+    let currentMs = this._lastScrubMs ?? 0;
+    if (this._sfxPlayheadState) {
+      const now = globalThis.performance?.now?.() ?? Date.now();
+      const elapsed = Math.max(0, now - this._sfxPlayheadState.startedAtPerf);
+      currentMs = Math.min(totalMs, Math.round(this._sfxPlayheadState.startMs + elapsed));
+    }
+
+    let nextStart = Number(root?.querySelector?.('[name="stage.choreography.audio.sfxStartMs"]')?.value ?? st?.choreography?.audio?.sfxStartMs) || 0;
+    let nextEnd = Number(root?.querySelector?.('[name="stage.choreography.audio.sfxEndMs"]')?.value ?? st?.choreography?.audio?.sfxEndMs) || totalMs;
+    const minGap = 50;
+
+    if (which === "in") {
+      nextStart = Math.max(0, Math.min(currentMs, totalMs - minGap));
+      if (nextEnd <= nextStart + minGap) nextEnd = Math.min(totalMs, nextStart + 1000);
+    } else {
+      nextEnd = Math.min(totalMs, Math.max(currentMs, nextStart + minGap));
+    }
+
+    if (st?.choreography?.audio) {
+      st.choreography.audio.sfxStartMs = nextStart;
+      st.choreography.audio.sfxEndMs = nextEnd;
+      st.choreography.audio.sfxMaxDurationMs = Math.max(1, nextEnd - nextStart);
+    }
+    this._isDirty = true;
+    const footer = root?.querySelector?.("[data-dirty-indicator]");
+    if (footer) footer.dataset.dirty = "true";
+    this._syncSfxTimelineDom(sourceMs, nextStart, nextEnd);
+    this._captureFormIntoDraft();
+  }
+
   static #onResetSfxRange() {
     const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
     const root = this.element;
@@ -1604,8 +1776,16 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       st.choreography.audio.sfxMaxDurationMs = sourceMs;
     }
     this._stopMediaPreview("sfx");
+    this._stopMediaPreview("sfxFull");
     this._isDirty = true;
-    this.render();
+    const footer = root?.querySelector?.("[data-dirty-indicator]");
+    if (footer) footer.dataset.dirty = "true";
+    if (root?.querySelector) {
+      this._syncSfxTimelineDom(sourceMs, 0, sourceMs);
+      this._captureFormIntoDraft();
+    } else {
+      this.render();
+    }
   }
 
   static async #onOpenTokenizer(_ev, target) {

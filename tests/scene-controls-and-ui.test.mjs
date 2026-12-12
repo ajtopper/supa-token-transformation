@@ -35,7 +35,7 @@ test("TransformationManagerApp obeys ApplicationV2 v14 form rules (contentTag='f
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MockActor } from "./helpers/foundry-mock.mjs";
+import { MockActor, MockTokenDocument } from "./helpers/foundry-mock.mjs";
 import { createDefaultProfile } from "../scripts/core/schema.mjs";
 import { getActorProfiles, saveActorProfiles } from "../scripts/core/state-store.mjs";
 
@@ -239,8 +239,16 @@ test("TransformationManagerApp prepares loaded SFX duration readout and In/Out t
 
   const stageHtml = fs.readFileSync(path.join(ROOT, "templates", "manager-stage-editor.hbs"), "utf8");
   assert.ok(stageHtml.includes("data-sfx-timeline"), "Template must render interactive SFX timeline");
+  assert.ok(stageHtml.includes("data-sfx-waveform"), "Template must render waveform container");
   assert.ok(stageHtml.includes('data-sfx-handle="in"'), "Template must render draggable In handle");
   assert.ok(stageHtml.includes('data-sfx-handle="out"'), "Template must render draggable Out handle");
+  assert.ok(stageHtml.includes('data-action="markSfxPoint"'), "Template must expose live Mark In/Out buttons");
+
+  const managerSrc = fs.readFileSync(path.join(ROOT, "scripts", "ui", "manager-app.mjs"), "utf8");
+  assert.ok(
+    managerSrc.includes('querySelectorAll(`[data-toggle-body="${key}"]`)'),
+    "Toggle section handler must reveal ALL matching data-toggle-body containers"
+  );
 
   const app = TransformationManagerApp.openForActor(actor);
   const ctx = await app._prepareContext();
@@ -250,8 +258,19 @@ test("TransformationManagerApp prepares loaded SFX duration readout and In/Out t
   assert.equal(ctx.sfxOutPct, 75);
   assert.equal(ctx.sfxRangeWidthPct, 50);
   assert.equal(ctx.sfxFadeWidthPct, 12.5);
+  assert.equal(Array.isArray(ctx.sfxWaveformBars), true);
+  assert.equal(ctx.sfxWaveformBars.length, 64);
   assert.equal(ctx.sfxSourceDurationLabel.includes("4.00s"), true);
   assert.equal(ctx.sfxClipDurationLabel.includes("2.00s"), true);
+
+  // Live Mark In / Mark Out uses active playhead position when previewing
+  app._sfxPlayheadState = { startedAtPerf: (globalThis.performance?.now?.() ?? Date.now()) - 1500, startMs: 0, totalMs: 4000 };
+  TransformationManagerApp.DEFAULT_OPTIONS.actions.markSfxPoint.call(app, null, { dataset: { markKind: "in" } });
+  assert.ok(app._draftProfile.stages[0].choreography.audio.sfxStartMs >= 1450);
+
+  app._sfxPlayheadState = { startedAtPerf: (globalThis.performance?.now?.() ?? Date.now()) - 3200, startMs: 0, totalMs: 4000 };
+  TransformationManagerApp.DEFAULT_OPTIONS.actions.markSfxPoint.call(app, null, { dataset: { markKind: "out" } });
+  assert.ok(app._draftProfile.stages[0].choreography.audio.sfxEndMs >= 3150);
 
   TransformationManagerApp.DEFAULT_OPTIONS.actions.resetSfxRange.call(app);
   assert.equal(app._draftProfile.stages[0].choreography.audio.sfxStartMs, 0);
@@ -360,4 +379,39 @@ test("TransformationManagerApp supports independent Play/Stop preview for sfx, a
   assert.equal(auraBox.classList.contains("hidden"), false);
   await app.close();
   assert.equal(auraBox.classList.contains("hidden"), true);
+});
+
+test("Manager revertBase prioritizes currently controlled token, resolves sole transformed unlinked token, and reverts linked Actor without canvas token", async () => {
+  const env = setupFoundryMock();
+  const actor = new MockActor({ id: "boss-rev", name: "Brannoc", img: "portraits/brannoc.webp" });
+  const tokA = new MockTokenDocument({ id: "tok-a", name: "Brannoc A", actorLink: false, texture: { src: "tokens/b.webp", scaleX: 1, scaleY: 1 } }, actor);
+  const tokB = new MockTokenDocument({ id: "tok-b", name: "Brannoc B", actorLink: false, texture: { src: "tokens/b.webp", scaleX: 1, scaleY: 1 } }, actor);
+  env.mockScene.tokens.push(tokA, tokB);
+  env.actors.push(actor);
+
+  const profile = createDefaultProfile({ name: "Curse" });
+  profile.stages[0].visuals.tokenImg = "tokens/b-wolf.webp";
+  profile.stages[0].naming = { mode: "replace", fullName: "Wolf Brannoc", prefix: null, suffix: null, renameActor: false };
+  await saveActorProfiles(actor, [profile]);
+
+  // Transform tokB while selected, then open Manager with stale _selectedTokenUuid pointing to tokA while tokB is controlled
+  const { activateStage } = await import("../scripts/core/transformer.mjs");
+  await activateStage({ tokenDoc: tokB, profileId: profile.id, stageIndex: 1 });
+  assert.equal(tokB.name, "Wolf Brannoc");
+
+  const app = TransformationManagerApp.openForActor(actor, "Token.tok-a");
+  globalThis.fromUuid = async (uuid) => (uuid === "Token.tok-a" ? tokA : null);
+  globalThis.canvas.tokens.controlled = [{ document: tokB }];
+
+  // Controlled token (tokB) takes priority over stale _selectedTokenUuid (tokA)
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.revertBase.call(app);
+  assert.equal(tokB.name, "Brannoc B");
+
+  // Re-transform tokB, deselect everything on a 2-token scene -> revertBase still finds the sole transformed token tokB
+  await activateStage({ tokenDoc: tokB, profileId: profile.id, stageIndex: 1 });
+  assert.equal(tokB.name, "Wolf Brannoc");
+  globalThis.canvas.tokens.controlled = [];
+  app._selectedTokenUuid = null;
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.revertBase.call(app);
+  assert.equal(tokB.name, "Brannoc B");
 });

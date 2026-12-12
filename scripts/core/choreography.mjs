@@ -25,6 +25,58 @@ function warnMediaFailure(detail) {
 }
 
 const audioDurationCache = new Map();
+const audioWaveformCache = new Map();
+export const WAVEFORM_BAR_COUNT = 64;
+
+/**
+ * Deterministic fallback waveform bar heights (12..100%) when PCM decoding is unavailable.
+ * @param {number} [barCount=64]
+ * @returns {number[]}
+ */
+export function getFallbackWaveformBars(barCount = WAVEFORM_BAR_COUNT) {
+  return Array.from({ length: barCount }, () => 35);
+}
+
+/**
+ * Downsample mono PCM samples into normalized integer bar heights (12..100%).
+ * @param {Float32Array|number[]} channelData
+ * @param {number} [barCount=64]
+ * @returns {number[]}
+ */
+export function computeWaveformBarsFromChannelData(channelData, barCount = WAVEFORM_BAR_COUNT) {
+  const len = channelData?.length ?? 0;
+  if (!len || barCount <= 0) return getFallbackWaveformBars(Math.max(1, barCount));
+
+  const bucketSize = Math.max(1, Math.floor(len / barCount));
+  const rawPeaks = [];
+  let maxPeak = 0;
+
+  for (let i = 0; i < barCount; i++) {
+    const start = i * bucketSize;
+    const end = i === barCount - 1 ? len : Math.min(len, start + bucketSize);
+    let peak = 0;
+    const step = Math.max(1, Math.floor((end - start) / 64));
+    for (let j = start; j < end; j += step) {
+      const v = Math.abs(channelData[j] ?? 0);
+      if (v > peak) peak = v;
+    }
+    rawPeaks.push(peak);
+    if (peak > maxPeak) maxPeak = peak;
+  }
+
+  if (maxPeak <= 0) return getFallbackWaveformBars(barCount);
+  return rawPeaks.map((p) => Math.max(12, Math.min(100, Math.round((p / maxPeak) * 100))));
+}
+
+/**
+ * Return cached waveform peaks for an audio path if previously decoded.
+ * @param {string|null|undefined} src
+ * @returns {{ durationMs: number|null, peaks: number[] }|null}
+ */
+export function getCachedAudioWaveform(src) {
+  const key = typeof src === "string" ? src.trim() : "";
+  return key ? (audioWaveformCache.get(key) ?? null) : null;
+}
 
 /**
  * Format an audio duration in milliseconds for UI readouts (e.g. "4.25s (4250 ms)").
@@ -86,6 +138,63 @@ export async function probeAudioDurationMs(src) {
 
   if (durationMs !== null) audioDurationCache.set(key, durationMs);
   return durationMs;
+}
+
+/**
+ * Probe audio duration AND normalized waveform peak bars (cached per trimmed path).
+ * Falls back to HTML5 metadata duration + flat bars if WebAudio decoding fails.
+ * @param {string|null|undefined} src
+ * @param {number} [barCount=64]
+ * @returns {Promise<{ durationMs: number|null, peaks: number[] }>}
+ */
+export async function probeAudioWaveform(src, barCount = WAVEFORM_BAR_COUNT) {
+  const key = typeof src === "string" ? src.trim() : "";
+  if (!key) return { durationMs: null, peaks: getFallbackWaveformBars(barCount) };
+  if (audioWaveformCache.has(key)) return audioWaveformCache.get(key);
+
+  if (typeof globalThis.fetch === "function") {
+    let tempCtx = null;
+    try {
+      const response = await globalThis.fetch(key);
+      if (response?.ok) {
+        const buffer = await response.arrayBuffer();
+        const OfflineCtor = globalThis.OfflineAudioContext ?? globalThis.webkitOfflineAudioContext;
+        const AudioCtx = globalThis.AudioContext ?? globalThis.webkitAudioContext;
+        const sharedCtx = globalThis.game?.audio?.interface;
+        let decodeCtx = null;
+        if (typeof sharedCtx?.decodeAudioData === "function") {
+          decodeCtx = sharedCtx;
+        } else if (typeof OfflineCtor === "function") {
+          decodeCtx = new OfflineCtor(1, 1, 44100);
+        } else if (typeof AudioCtx === "function") {
+          tempCtx = new AudioCtx();
+          decodeCtx = tempCtx;
+        }
+        if (decodeCtx) {
+          const decoded = await decodeCtx.decodeAudioData(buffer);
+          const durationMs = Number.isFinite(decoded?.duration) && decoded.duration > 0
+            ? Math.round(decoded.duration * 1000)
+            : null;
+          const peaks = decoded?.numberOfChannels > 0
+            ? computeWaveformBarsFromChannelData(decoded.getChannelData(0), barCount)
+            : getFallbackWaveformBars(barCount);
+          const entry = { durationMs, peaks };
+          if (durationMs !== null) audioDurationCache.set(key, durationMs);
+          audioWaveformCache.set(key, entry);
+          return entry;
+        }
+      }
+    } catch {
+      // Fall back gracefully to metadata duration probe
+    } finally {
+      try { await tempCtx?.close?.(); } catch { /* ignore */ }
+    }
+  }
+
+  const durationMs = await probeAudioDurationMs(key);
+  const fallback = { durationMs, peaks: getFallbackWaveformBars(barCount) };
+  if (durationMs !== null) audioWaveformCache.set(key, fallback);
+  return fallback;
 }
 
 export function getEffectiveAudioVolume(baseVolume) {
@@ -280,19 +389,32 @@ function auraEffectName(tokenId) {
   return `supa-transform-aura-${tokenId}`;
 }
 
-function ambientSoundName(tokenId) {
+function burstEffectName(tokenId) {
+  return `supa-transform-burst-${tokenId}`;
+}
+
+function sfxSoundName(tokenId) {
   return `supa-transform-sfx-${tokenId}`;
 }
 
+function ambientSoundName(tokenId) {
+  return `supa-transform-ambient-${tokenId}`;
+}
+
 /**
- * End any persistent Sequencer aura or ambient sound tied to a Token.
+ * End any active or persistent Sequencer VFX/audio and fallback sound tied to a Token.
  * @param {object} tokenDoc
  */
 export async function cleanupTokenChoreography(tokenDoc) {
-  if (!tokenDoc?.id || !isSequencerActive()) return;
+  if (!tokenDoc?.id) return;
+  const seqActive = isSequencerActive();
+  const effectNames = seqActive ? [auraEffectName(tokenDoc.id), burstEffectName(tokenDoc.id)] : [];
   try {
-    await broadcastEndVisualVfx([auraEffectName(tokenDoc.id)]);
-    await globalThis.Sequencer.EffectManager.endEffects({ name: ambientSoundName(tokenDoc.id) });
+    await broadcastEndVisualVfx(effectNames, { tokenIds: [tokenDoc.id] });
+    if (seqActive && typeof globalThis.Sequencer?.SoundManager?.endSounds === "function") {
+      await globalThis.Sequencer.SoundManager.endSounds({ name: sfxSoundName(tokenDoc.id) });
+      await globalThis.Sequencer.SoundManager.endSounds({ name: ambientSoundName(tokenDoc.id) });
+    }
   } catch (err) {
     log(`Cleanup error for token ${tokenDoc.id}: ${err.message}`, "warn");
   }
@@ -322,6 +444,7 @@ export function createChoreographyAdapter() {
         if (hasSfx) {
           await broadcastFallbackSound({
             sceneId: globalThis.canvas?.scene?.id,
+            tokenId: tokenDoc.id,
             src: ch.audio.sfxFile,
             volume: ch.audio.sfxVolume,
             delayMs: ch.audio.sfxDelayMs,
@@ -343,7 +466,8 @@ export function createChoreographyAdapter() {
             layer: ch.burst.layer,
             aboveLighting: ch.burst.aboveLighting !== false,
             scale: Number(ch.burst.scale) || 1.5,
-            persist: false
+            persist: false,
+            name: burstEffectName(tokenDoc.id)
           });
         }
 
@@ -356,14 +480,15 @@ export function createChoreographyAdapter() {
             .attachTo(token)
             .scaleToObject(Number(ch.burst.scale) || 1.5, { considerTokenScale: true })
             .belowTokens(ch.burst.layer === CHOREOGRAPHY_LAYERS.BELOW)
-            .aboveLighting(ch.burst.aboveLighting !== false);
+            .aboveLighting(ch.burst.aboveLighting !== false)
+            .name(burstEffectName(tokenDoc.id));
           hasSections = true;
         }
 
         if (hasSfx) {
           const effVol = getEffectiveVolume(ch.audio.sfxVolume);
           const fadeOutMs = ch.audio.sfxFadeOut ? Math.max(0, Number(ch.audio.sfxFadeOutMs) || 0) : 0;
-          const snd = seq.sound().file(ch.audio.sfxFile).volume(effVol);
+          const snd = seq.sound().file(ch.audio.sfxFile).volume(effVol).name(sfxSoundName(tokenDoc.id));
           if (ch.audio.sfxDelayMs > 0) snd.delay(ch.audio.sfxDelayMs);
           if (sfxRange.enabled) {
             if (typeof snd.timeRange === "function") snd.timeRange(sfxRange.startMs, sfxRange.endMs);

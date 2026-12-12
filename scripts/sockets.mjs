@@ -4,6 +4,24 @@ import { log } from "./localization.mjs";
 import { getSetting } from "./settings.mjs";
 
 let moduleSocket = null;
+const activeFallbackPlayback = new Map();
+
+function stopFallbackSound(tokenId) {
+  const key = tokenId || "__global__";
+  const current = activeFallbackPlayback.get(key);
+  if (!current) return;
+  current.cancelled = true;
+  if (current.delayTimer) {
+    clearTimeout(current.delayTimer);
+    current.delayTimer = null;
+  }
+  current.cancelEnvelope?.();
+  current.cancelEnvelope = null;
+  if (current.sound && current.sound.playing !== false && typeof current.sound.stop === "function") {
+    current.sound.stop();
+  }
+  activeFallbackPlayback.delete(key);
+}
 
 async function handleRemoteCameraPan(payload) {
   if (!payload || globalThis.canvas?.scene?.id !== payload.sceneId) return;
@@ -45,10 +63,22 @@ async function handleFallbackSound(payload) {
   if (!payload?.src) return;
   if (payload.sceneId && globalThis.canvas?.scene?.id !== payload.sceneId) return;
 
+  const tokenKey = payload.tokenId || "__global__";
+  stopFallbackSound(tokenKey);
+
   const effectiveVolume = getEffectiveAudioVolume(payload.volume ?? 0.8);
   if (effectiveVolume <= 0) return;
 
+  const entry = {
+    cancelled: false,
+    delayTimer: null,
+    sound: null,
+    cancelEnvelope: null
+  };
+  activeFallbackPlayback.set(tokenKey, entry);
+
   const playNow = async () => {
+    if (entry.cancelled || activeFallbackPlayback.get(tokenKey) !== entry) return;
     const startMs = Math.max(0, Number(payload.startMs) || 0);
     const sound = await playLocalFoundrySound({
       src: payload.src,
@@ -56,19 +86,35 @@ async function handleFallbackSound(payload) {
       loop: false,
       startMs
     });
-    if (!sound) return;
-    scheduleSoundPlaybackEnvelope(sound, {
+    if (!sound) {
+      if (activeFallbackPlayback.get(tokenKey) === entry) activeFallbackPlayback.delete(tokenKey);
+      return;
+    }
+    if (entry.cancelled || activeFallbackPlayback.get(tokenKey) !== entry) {
+      if (sound.playing !== false && typeof sound.stop === "function") sound.stop();
+      return;
+    }
+    entry.sound = sound;
+    entry.cancelEnvelope = scheduleSoundPlaybackEnvelope(sound, {
       volume: effectiveVolume,
       startMs,
       maxDurationMs: payload.maxDurationMs,
       fadeOut: Boolean(payload.fadeOut),
-      fadeOutMs: payload.fadeOutMs
+      fadeOutMs: payload.fadeOutMs,
+      onEnded: () => {
+        if (activeFallbackPlayback.get(tokenKey) === entry) {
+          activeFallbackPlayback.delete(tokenKey);
+        }
+      }
     });
   };
 
   const delayMs = Math.max(0, Number(payload.delayMs) || 0);
   if (delayMs > 0) {
-    setTimeout(() => { void playNow(); }, delayMs);
+    entry.delayTimer = setTimeout(() => {
+      entry.delayTimer = null;
+      if (!entry.cancelled) void playNow();
+    }, delayMs);
   } else {
     await playNow();
   }
@@ -94,16 +140,21 @@ async function handleLocalVisualVfx(payload) {
     .aboveLighting(payload.aboveLighting !== false)
     .locally(true);
 
+  if (payload.name) eff.name(payload.name);
   if (payload.persist) {
-    eff.persist().name(payload.name);
+    eff.persist();
     if (tokenDoc) eff.tieToDocuments([tokenDoc]);
   }
   await seq.play();
 }
 
 async function handleEndVisualVfx(payload) {
-  if (!payload?.names?.length) return;
-  if (!globalThis.Sequencer?.EffectManager) return;
+  if (Array.isArray(payload?.tokenIds)) {
+    for (const tokenId of payload.tokenIds) {
+      stopFallbackSound(tokenId);
+    }
+  }
+  if (!payload?.names?.length || !globalThis.Sequencer?.EffectManager) return;
   for (const name of payload.names) {
     await globalThis.Sequencer.EffectManager.endEffects({ name });
   }
@@ -187,10 +238,11 @@ export async function broadcastVisualVfx(payload) {
  * End named persistent Sequencer effects across connected clients.
  * @param {string[]} names
  */
-export async function broadcastEndVisualVfx(names) {
+export async function broadcastEndVisualVfx(names = [], { tokenIds = [] } = {}) {
+  const payload = { names, tokenIds };
   if (!isSocketReady()) {
-    await handleEndVisualVfx({ names });
+    await handleEndVisualVfx(payload);
     return;
   }
-  await moduleSocket.executeForEveryone(SOCKET_EVENTS.END_VISUAL_VFX, { names });
+  await moduleSocket.executeForEveryone(SOCKET_EVENTS.END_VISUAL_VFX, payload);
 }

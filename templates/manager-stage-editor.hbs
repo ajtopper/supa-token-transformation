@@ -62,25 +62,27 @@
     </div>
   </div>
 
-  <!-- 3-Tab Switcher (underline style to preserve Rare Amber hierarchy) -->
-  <div class="flex items-center gap-4 border-b border-base-300 shrink-0 flex-wrap">
-    <button type="button" class="supa-tab-btn {{#if isTabVisuals}}supa-tab-active{{/if}}" data-action="setEditorTab" data-tab="visuals">
-      <i class="fa-solid fa-image" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.TabVisuals"}}
-    </button>
-    <button type="button" class="supa-tab-btn {{#if isTabBonuses}}supa-tab-active{{/if}}" data-action="setEditorTab" data-tab="bonuses">
-      <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.TabBonuses"}}
-    </button>
-    <button type="button" class="supa-tab-btn {{#if isTabChoreography}}supa-tab-active{{/if}}" data-action="setEditorTab" data-tab="choreography">
-      <i class="fa-solid fa-film" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.TabChoreography"}}
-    </button>
-  </div>
+  <div class="supa-tab-shell flex flex-col flex-1 min-h-0">
+    <!-- 3-Tab Switcher (connected folder tabs preserving Rare Amber hierarchy) -->
+    <div class="supa-tab-bar" role="tablist">
+      <button type="button" role="tab" aria-selected="{{#if isTabVisuals}}true{{else}}false{{/if}}" class="supa-tab-btn {{#if isTabVisuals}}supa-tab-active{{/if}}" data-action="setEditorTab" data-tab="visuals">
+        <i class="fa-solid fa-image" aria-hidden="true"></i> <span>{{localize "SUPA_TRANSFORM.Manager.TabVisuals"}}</span>
+      </button>
+      <button type="button" role="tab" aria-selected="{{#if isTabBonuses}}true{{else}}false{{/if}}" class="supa-tab-btn {{#if isTabBonuses}}supa-tab-active{{/if}}" data-action="setEditorTab" data-tab="bonuses">
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> <span>{{localize "SUPA_TRANSFORM.Manager.TabBonuses"}}</span>
+      </button>
+      <button type="button" role="tab" aria-selected="{{#if isTabChoreography}}true{{else}}false{{/if}}" class="supa-tab-btn {{#if isTabChoreography}}supa-tab-active{{/if}}" data-action="setEditorTab" data-tab="choreography">
+        <i class="fa-solid fa-film" aria-hidden="true"></i> <span>{{localize "SUPA_TRANSFORM.Manager.TabChoreography"}}</span>
+      </button>
+    </div>
 
-  <!-- Tab Body -->
-  {{#if editingStage}}
-    <div class="supa-editor-scroll flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 pr-1">
-      {{#if isTabVisuals}}
-        <!-- Base -> Stage Visual Comparison Strip -->
-        <div class="rounded-lg border border-base-300 bg-base-200/60 p-2.5 flex flex-wrap items-center justify-between gap-2">
+    <!-- Tab Body -->
+    {{#if editingStage}}
+      <div class="supa-tab-panel flex-1 min-h-0 flex flex-col" role="tabpanel">
+        <div class="supa-editor-scroll flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 pr-1">
+          {{#if isTabVisuals}}
+            <!-- Base -> Stage Visual Comparison Strip -->
+            <div class="supa-compare-strip rounded-lg border border-base-300 bg-base-200/60 p-2.5 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-3 min-w-0">
             <div class="flex items-center gap-2 min-w-0">
               <img src="{{selectedActor.img}}" alt="{{selectedActor.name}}" class="w-9 h-9 rounded-lg object-cover border border-base-300 bg-base-300 shrink-0" />
@@ -575,8 +577,8 @@
           <div class="grid grid-cols-1 @sm:grid-cols-3 gap-2">
             <div>
               <div class="flex items-center justify-between gap-2 mb-1">
-                <label for="supa-sfx-file" class="text-xs">{{localize "SUPA_TRANSFORM.Choreography.SfxFile"}}</label>
-                <span class="text-[11px] supa-num opacity-75 {{#unless sfxSourceDurationLabel}}hidden{{/unless}}" data-sfx-source-duration>{{sfxSourceDurationLabel}}</span>
+                <label for="supa-sfx-file" class="text-xs whitespace-nowrap">{{localize "SUPA_TRANSFORM.Choreography.SfxFile"}}</label>
+                <span class="text-[11px] supa-num opacity-75 whitespace-nowrap {{#unless sfxSourceShortLabel}}hidden{{/unless}}" data-sfx-source-duration data-tooltip="{{sfxSourceDurationTooltip}}">{{sfxSourceShortLabel}}</span>
               </div>
               <input type="hidden" name="stage.choreography.audio.sfxSourceDurationMs" data-stage-field value="{{editingStage.choreography.audio.sfxSourceDurationMs}}" />
               <div class="flex gap-1">
@@ -622,18 +624,39 @@
                   <input type="checkbox" class="checkbox" name="stage.choreography.audio.sfxMaxDurationEnabled" data-stage-field data-toggle-section="stage.choreography.audio.sfxMaxDurationEnabled" {{#if editingStage.choreography.audio.sfxMaxDurationEnabled}}checked{{/if}} />
                   <span>{{localize "SUPA_TRANSFORM.Choreography.SfxLimitDuration"}}</span>
                 </label>
-                <span class="text-[11px] supa-num opacity-80 {{#unless editingStage.choreography.audio.sfxMaxDurationEnabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxMaxDurationEnabled" data-sfx-clip-readout>{{sfxClipDurationLabel}} / {{sfxTimelineTotalLabel}}</span>
+                <span class="text-[11px] supa-num opacity-80 {{#unless editingStage.choreography.audio.sfxMaxDurationEnabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxMaxDurationEnabled" data-sfx-clip-readout>{{sfxClipSecondsLabel}} / {{sfxTimelineTotalSeconds}}</span>
               </div>
 
               <div class="rounded-lg border border-base-300 bg-base-200/60 p-2.5 flex flex-col gap-2 {{#unless editingStage.choreography.audio.sfxMaxDurationEnabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxMaxDurationEnabled">
-                <div class="flex items-center justify-between text-[11px] supa-num opacity-80">
-                  <span>{{localize "SUPA_TRANSFORM.Choreography.SfxInLabel"}}: <strong data-sfx-in-readout>{{sfxInLabel}}</strong></span>
-                  <span>{{localize "SUPA_TRANSFORM.Choreography.SfxOutLabel"}}: <strong data-sfx-out-readout>{{sfxOutLabel}}</strong></span>
+                <div class="flex items-center justify-between gap-2 text-[11px] supa-num opacity-85">
+                  <div class="flex items-center gap-3">
+                    <span>{{localize "SUPA_TRANSFORM.Choreography.SfxInLabel"}}: <strong data-sfx-in-readout>{{sfxInLabel}}</strong></span>
+                    <span>{{localize "SUPA_TRANSFORM.Choreography.SfxOutLabel"}}: <strong data-sfx-out-readout>{{sfxOutLabel}}</strong></span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-primary font-semibold" data-sfx-live-time></span>
+                    <span class="opacity-70">{{localize "SUPA_TRANSFORM.Choreography.SfxScrubHint"}}</span>
+                  </div>
                 </div>
 
-                <div class="supa-sfx-timeline relative h-8 rounded-md border border-base-300 bg-base-100 select-none touch-none" data-sfx-timeline>
+                <div class="supa-sfx-timeline relative h-12 rounded-md border border-base-300 bg-base-100 select-none touch-none overflow-visible" data-sfx-timeline>
+                  <div class="supa-sfx-waveform absolute inset-0 flex items-center justify-between gap-[1px] px-1 pointer-events-none" data-sfx-waveform>
+                    {{#each sfxWaveformBars}}
+                      <span class="supa-sfx-wave-bar {{#if inRange}}supa-sfx-wave-active{{/if}}" style="height: {{height}}%;"></span>
+                    {{/each}}
+                  </div>
                   <div
-                    class="absolute inset-y-0 bg-primary/25 border-x border-primary/70 pointer-events-none"
+                    class="supa-sfx-dim absolute inset-y-0 left-0 pointer-events-none rounded-l-md"
+                    data-sfx-dim-left
+                    style="width: {{sfxInPct}}%;"
+                  ></div>
+                  <div
+                    class="supa-sfx-dim absolute inset-y-0 pointer-events-none rounded-r-md"
+                    data-sfx-dim-right
+                    style="left: {{sfxOutPct}}%; width: {{sfxRightDimWidthPct}}%;"
+                  ></div>
+                  <div
+                    class="absolute inset-y-0 bg-primary/15 border-x border-primary/70 pointer-events-none"
                     data-sfx-range-fill
                     style="left: {{sfxInPct}}%; width: {{sfxRangeWidthPct}}%;"
                   ></div>
@@ -682,15 +705,26 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex items-center gap-2">
-                    <label for="supa-sfx-start-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxInMs"}}</label>
-                    <input id="supa-sfx-start-ms" type="number" min="0" step="50" class="input input-xs w-24" name="stage.choreography.audio.sfxStartMs" data-stage-field value="{{editingStage.choreography.audio.sfxStartMs}}" />
-                    <label for="supa-sfx-end-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxOutMs"}}</label>
-                    <input id="supa-sfx-end-ms" type="number" min="50" step="50" class="input input-xs w-24" name="stage.choreography.audio.sfxEndMs" data-stage-field value="{{editingStage.choreography.audio.sfxEndMs}}" />
+                  <div class="flex flex-wrap items-center gap-1">
+                    <button type="button" class="btn btn-xs btn-outline" data-action="previewMedia" data-preview-kind="sfxFull" aria-pressed="false" data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxListenFullHint'}}">
+                      <i class="fa-solid fa-play" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Choreography.SfxListenFull"}}
+                    </button>
+                    <button type="button" class="btn btn-xs btn-outline" data-action="markSfxPoint" data-mark-kind="in" data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxMarkInHint'}}">
+                      <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Choreography.SfxMarkIn"}}
+                    </button>
+                    <button type="button" class="btn btn-xs btn-outline" data-action="markSfxPoint" data-mark-kind="out" data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxMarkOutHint'}}">
+                      <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Choreography.SfxMarkOut"}}
+                    </button>
                   </div>
-                  <button type="button" class="btn btn-xs btn-ghost" data-action="resetSfxRange">
-                    <i class="fa-solid fa-arrows-left-right-to-line" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Choreography.SfxResetRange"}}
-                  </button>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label for="supa-sfx-start-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxInMs"}}</label>
+                    <input id="supa-sfx-start-ms" type="number" min="0" step="50" class="input input-xs w-20" name="stage.choreography.audio.sfxStartMs" data-stage-field value="{{editingStage.choreography.audio.sfxStartMs}}" />
+                    <label for="supa-sfx-end-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxOutMs"}}</label>
+                    <input id="supa-sfx-end-ms" type="number" min="50" step="50" class="input input-xs w-20" name="stage.choreography.audio.sfxEndMs" data-stage-field value="{{editingStage.choreography.audio.sfxEndMs}}" />
+                    <button type="button" class="btn btn-xs btn-ghost" data-action="resetSfxRange" data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxResetRange'}}" aria-label="{{localize 'SUPA_TRANSFORM.Choreography.SfxResetRange'}}">
+                      <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -786,8 +820,12 @@
           </div>
         </fieldset>
       {{/if}}
-    </div>
+        </div>
+      </div>
+    {{/if}}
+  </div>
 
+  {{#if editingStage}}
     <footer class="supa-footer flex items-center justify-between gap-2 pt-2 border-t border-base-300 shrink-0" data-dirty-indicator data-dirty="{{#if isDirty}}true{{else}}false{{/if}}">
       <div class="flex items-center gap-2 text-xs">
         <span class="badge badge-xs badge-warning supa-dirty-only">{{localize "SUPA_TRANSFORM.Manager.UnsavedChanges"}}</span>

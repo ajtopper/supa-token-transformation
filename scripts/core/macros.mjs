@@ -14,7 +14,7 @@ function getDialogV2() {
  * @param {{ tokenUuid?: string, actorUuid?: string }} [options]
  * @returns {Promise<object[]>}
  */
-export async function resolveTargetTokens({ tokenUuid, actorUuid } = {}) {
+export async function resolveTargetTokens({ tokenUuid, actorUuid, silent = false } = {}) {
   if (tokenUuid && globalThis.fromUuid) {
     const doc = await globalThis.fromUuid(tokenUuid);
     const resolved = doc?.document ?? doc;
@@ -41,14 +41,18 @@ export async function resolveTargetTokens({ tokenUuid, actorUuid } = {}) {
     const linked = sceneTokens.filter((t) => t.actorLink);
     if (linked.length > 0) return [linked[0]];
     if (sceneTokens.length > 1) {
-      globalThis.ui?.notifications?.warn?.(
-        format("SUPA_TRANSFORM.Notifications.AmbiguousTokens", { actor: actorDoc?.name ?? actorUuid })
-      );
+      if (!silent) {
+        globalThis.ui?.notifications?.warn?.(
+          format("SUPA_TRANSFORM.Notifications.AmbiguousTokens", { actor: actorDoc?.name ?? actorUuid })
+        );
+      }
       return [];
     }
   }
 
-  globalThis.ui?.notifications?.warn?.(localize("SUPA_TRANSFORM.Notifications.NoTargetToken"));
+  if (!silent) {
+    globalThis.ui?.notifications?.warn?.(localize("SUPA_TRANSFORM.Notifications.NoTargetToken"));
+  }
   return [];
 }
 
@@ -142,11 +146,20 @@ export function buildPublicApi({ openManager } = {}) {
     },
 
     async revertToBase({ actorUuid, tokenUuid } = {}) {
-      const targets = await resolveTargetTokens({ actorUuid, tokenUuid });
-      if (targets.length === 0) return false;
+      const actorDoc = actorUuid && globalThis.fromUuid
+        ? await globalThis.fromUuid(actorUuid)
+        : (actorUuid ? globalThis.game?.actors?.contents?.find((a) => a.uuid === actorUuid) : null);
+      const hasActorState = Boolean(actorDoc && getRuntimeState(actorDoc)?.baseState);
+      const targets = await resolveTargetTokens({ tokenUuid, actorUuid, silent: hasActorState });
+      if (targets.length === 0) {
+        if (hasActorState) {
+          return revertToBase({ actor: actorDoc, choreographyAdapter });
+        }
+        return false;
+      }
       let anySuccess = false;
       for (const tokenDoc of targets) {
-        const ok = await revertToBase({ tokenDoc, choreographyAdapter });
+        const ok = await revertToBase({ tokenDoc, actor: actorDoc, choreographyAdapter });
         if (ok) anySuccess = true;
       }
       return anySuccess;

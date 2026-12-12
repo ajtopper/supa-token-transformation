@@ -1,9 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setupFoundryMock, MockActor, MockTokenDocument } from "./helpers/foundry-mock.mjs";
-import { createDefaultStage } from "../scripts/core/schema.mjs";
+import { createDefaultProfile, createDefaultStage } from "../scripts/core/schema.mjs";
+import { saveActorProfiles } from "../scripts/core/state-store.mjs";
+import { activateStage, nextStage, revertToBase } from "../scripts/core/transformer.mjs";
 import { initSockets, broadcastCameraPan } from "../scripts/sockets.mjs";
-import { createChoreographyAdapter, cleanupTokenChoreography, formatDurationMs, isVideoMediaPath, probeAudioDurationMs, scheduleSoundPlaybackEnvelope } from "../scripts/core/choreography.mjs";
+import {
+  computeWaveformBarsFromChannelData,
+  createChoreographyAdapter,
+  cleanupTokenChoreography,
+  formatDurationMs,
+  isVideoMediaPath,
+  probeAudioDurationMs,
+  scheduleSoundPlaybackEnvelope
+} from "../scripts/core/choreography.mjs";
 
 test("Sequencer burst, persistent aura, audio, and deleteToken cleanup execute with v4 API", async () => {
   const env = setupFoundryMock();
@@ -289,4 +299,147 @@ test("scheduleSoundPlaybackEnvelope handles trim + fade and returns cancel handl
   cancel();
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.equal(events.length, 0);
+});
+
+test("computeWaveformBarsFromChannelData downsamples and normalizes PCM peaks cleanly", () => {
+  const samples = new Float32Array([0.1, -0.2, 0.5, -1.0, 0.25, 0.0, 0.8, -0.4]);
+  const bars = computeWaveformBarsFromChannelData(samples, 4);
+  assert.equal(bars.length, 4);
+  assert.equal(bars[1], 100);
+  assert.equal(bars[3], 80);
+  assert.ok(bars.every((pct) => pct >= 12 && pct <= 100));
+});
+
+test("Advancing or reverting transformation interrupts previous stage burst, aura, SFX, and ambient before starting next", async () => {
+  const env = setupFoundryMock();
+  initSockets();
+  globalThis.Hooks.callAll("socketlib.ready");
+
+  const actor = new MockActor({ id: "boss-adv" });
+  const tokenDoc = new MockTokenDocument({ id: "tok-adv" }, actor);
+  env.mockScene.tokens.push(tokenDoc);
+
+  const profile = createDefaultProfile({ name: "Ascension", stageCount: 2 });
+  profile.stages[0].choreography.burst = { enabled: true, file: "fx/burst1.webm", layer: "above", aboveLighting: true, scale: 1.5, swapDelayMs: 0 };
+  profile.stages[0].choreography.aura = { enabled: true, file: "fx/aura1.webm", layer: "below", aboveLighting: true, scale: 1.5 };
+  profile.stages[0].choreography.audio = { sfxFile: "sfx/roar1.ogg", sfxVolume: 0.8, sfxDelayMs: 0, ambientFile: "sfx/loop1.ogg", ambientVolume: 0.5 };
+
+  profile.stages[1].choreography.burst = { enabled: true, file: "fx/burst2.webm", layer: "above", aboveLighting: true, scale: 1.8, swapDelayMs: 0 };
+  profile.stages[1].choreography.audio = { sfxFile: "sfx/roar2.ogg", sfxVolume: 0.9, sfxDelayMs: 0, ambientFile: "", ambientVolume: 0.5 };
+
+  await saveActorProfiles(actor, [profile]);
+
+  const timeline = [];
+  const baseAdapter = createChoreographyAdapter();
+  const origEndEffects = globalThis.Sequencer.EffectManager.endEffects;
+  const origEndSounds = globalThis.Sequencer.SoundManager.endSounds;
+  globalThis.Sequencer.EffectManager.endEffects = async (q) => {
+    timeline.push({ op: "endEffect", name: q?.name });
+    return origEndEffects(q);
+  };
+  globalThis.Sequencer.SoundManager.endSounds = async (q) => {
+    timeline.push({ op: "endSound", name: q?.name });
+    return origEndSounds(q);
+  };
+  const trackedAdapter = {
+    async playPreSwap(args) {
+      timeline.push({ op: "playPreSwap", stage: args.stage.index });
+      return baseAdapter.playPreSwap(args);
+    },
+    async endPersistent(args) {
+      timeline.push({ op: "endPersistent" });
+      return baseAdapter.endPersistent(args);
+    },
+    async playPostSwap(args) {
+      timeline.push({ op: "playPostSwap", stage: args.stage.index });
+      return baseAdapter.playPostSwap(args);
+    }
+  };
+
+  await activateStage({ tokenDoc, profileId: profile.id, stageIndex: 1, choreographyAdapter: trackedAdapter });
+
+  const s1Sections = env.sequencerCalls.flat();
+  const s1Burst = s1Sections.find((s) => s.file === "fx/burst1.webm");
+  const s1Sfx = s1Sections.find((s) => s.file === "sfx/roar1.ogg");
+  const s1Aura = s1Sections.find((s) => s.file === "fx/aura1.webm");
+  const s1Amb = s1Sections.find((s) => s.file === "sfx/loop1.ogg");
+  assert.ok(s1Burst?.name, "Stage 1 burst effect must be named so advancing can interrupt it");
+  assert.ok(s1Sfx?.name, "Stage 1 transition SFX must be named so advancing can interrupt it");
+  assert.ok(s1Aura?.name);
+  assert.ok(s1Amb?.name);
+  assert.notEqual(s1Sfx.name, s1Amb.name, "Transition SFX and Ambient sound names must be distinct");
+
+  // Advance to Stage 2 -> Stage 1 animations/sounds MUST be stopped BEFORE Stage 2 playPreSwap starts
+  timeline.length = 0;
+  env.endedEffects.length = 0;
+  env.endedSounds.length = 0;
+
+  await nextStage({ tokenDoc, profileId: profile.id, choreographyAdapter: trackedAdapter });
+
+  const preSwapIdx = timeline.findIndex((e) => e.op === "playPreSwap" && e.stage === 2);
+  assert.ok(preSwapIdx > 0, "Expected cleanup calls before Stage 2 playPreSwap");
+  const endedEffectsBeforePreSwap = timeline.slice(0, preSwapIdx).filter((e) => e.op === "endEffect").map((e) => e.name);
+  const endedSoundsBeforePreSwap = timeline.slice(0, preSwapIdx).filter((e) => e.op === "endSound").map((e) => e.name);
+
+  assert.ok(endedEffectsBeforePreSwap.includes(s1Burst.name), "Must end previous stage burst before starting next stage");
+  assert.ok(endedEffectsBeforePreSwap.includes(s1Aura.name), "Must end previous stage aura before starting next stage");
+  assert.ok(endedSoundsBeforePreSwap.includes(s1Sfx.name), "Must end previous stage transition SFX before starting next stage");
+  assert.ok(endedSoundsBeforePreSwap.includes(s1Amb.name), "Must end previous stage ambient audio before starting next stage");
+
+  // Ensure Stage 2's newly started burst/SFX were NOT ended immediately after playPreSwap
+  const postPreSwapEnds = timeline.slice(preSwapIdx + 1).filter((e) => e.op === "endEffect" || e.op === "endSound");
+  assert.equal(postPreSwapEnds.length, 0, "Cleanup must not kill newly started Stage 2 burst/SFX");
+
+  // Revert to base also interrupts any still-playing Stage 2 burst & SFX
+  env.endedEffects.length = 0;
+  env.endedSounds.length = 0;
+  await revertToBase({ tokenDoc, choreographyAdapter: trackedAdapter });
+  assert.ok(env.endedEffects.some((q) => q.name === s1Burst.name));
+  assert.ok(env.endedSounds.some((q) => q.name === s1Sfx.name));
+});
+
+test("Fallback audio playback interrupts previous Sound and cancels pending delay timer when stage advances", async () => {
+  const env = setupFoundryMock();
+  globalThis.game.modules.set("sequencer", { id: "sequencer", active: false });
+  initSockets();
+  globalThis.Hooks.callAll("socketlib.ready");
+
+  const actor = new MockActor({ id: "boss-fb-int" });
+  const tokenDoc = new MockTokenDocument({ id: "tok-fb-int" }, actor);
+  env.mockScene.tokens.push(tokenDoc);
+
+  const profile = createDefaultProfile({ name: "Fallback Interrupt", stageCount: 2 });
+  profile.stages[0].choreography.audio = { sfxFile: "sfx/long1.ogg", sfxVolume: 0.8, sfxDelayMs: 0, sfxFadeOut: true, sfxFadeOutMs: 15 };
+  profile.stages[1].choreography.audio = { sfxFile: "sfx/short2.ogg", sfxVolume: 0.8, sfxDelayMs: 40 };
+  await saveActorProfiles(actor, [profile]);
+
+  const stopLog = [];
+  const playLog = [];
+  globalThis.foundry.audio.AudioHelper.play = async ({ src }) => {
+    playLog.push(src);
+    const soundObj = {
+      src,
+      duration: 5.0,
+      playing: true,
+      fade: () => {},
+      stop: () => {
+        soundObj.playing = false;
+        stopLog.push(src);
+      }
+    };
+    return soundObj;
+  };
+
+  const adapter = createChoreographyAdapter();
+  await activateStage({ tokenDoc, profileId: profile.id, stageIndex: 1, choreographyAdapter: adapter });
+  assert.deepEqual(playLog, ["sfx/long1.ogg"]);
+
+  // Advance to Stage 2 (has 40ms delay): must immediately stop long1.ogg before short2.ogg starts
+  await nextStage({ tokenDoc, profileId: profile.id, choreographyAdapter: adapter });
+  assert.ok(stopLog.includes("sfx/long1.ogg"), "Must stop previous fallback sound immediately on stage advance");
+
+  // Reverting to Base BEFORE Stage 2's 40ms delay fires must cancel its pending timer so short2.ogg never plays
+  await revertToBase({ tokenDoc, choreographyAdapter: adapter });
+  await new Promise((resolve) => setTimeout(resolve, 70));
+  assert.equal(playLog.includes("sfx/short2.ogg"), false, "Pending delayed fallback SFX must be cancelled on revert");
 });
