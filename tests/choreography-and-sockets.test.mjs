@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { setupFoundryMock, MockActor, MockTokenDocument } from "./helpers/foundry-mock.mjs";
 import { createDefaultStage } from "../scripts/core/schema.mjs";
 import { initSockets, broadcastCameraPan } from "../scripts/sockets.mjs";
-import { createChoreographyAdapter, cleanupTokenChoreography } from "../scripts/core/choreography.mjs";
+import { createChoreographyAdapter, cleanupTokenChoreography, formatDurationMs, isVideoMediaPath, probeAudioDurationMs, scheduleSoundPlaybackEnvelope } from "../scripts/core/choreography.mjs";
 
 test("Sequencer burst, persistent aura, audio, and deleteToken cleanup execute with v4 API", async () => {
   const env = setupFoundryMock();
@@ -165,4 +165,104 @@ test("Transition SFX applies fadeOutAudio in Sequencer and Sound#fade in fallbac
   assert.equal(fadeCalls.length, 1);
   assert.equal(fadeCalls[0].vol, 0);
   assert.equal(fadeCalls[0].opts.duration, 30);
+});
+
+test("Transition SFX enforces max duration cap (without looping past source duration) and applies fadeout on trimmed length", async () => {
+  const env = setupFoundryMock();
+  initSockets();
+  globalThis.Hooks.callAll("socketlib.ready");
+
+  const actor = new MockActor({ id: "boss-trim" });
+  const tokenDoc = new MockTokenDocument({ id: "tok-trim" }, actor);
+  env.mockScene.tokens.push(tokenDoc);
+
+  const stage = createDefaultStage(1);
+  stage.choreography.audio.sfxFile = "sfx/long_roar.ogg";
+  stage.choreography.audio.sfxVolume = 0.8;
+  stage.choreography.audio.sfxMaxDurationEnabled = true;
+  stage.choreography.audio.sfxMaxDurationMs = 2500;
+  stage.choreography.audio.sfxSourceDurationMs = 6000;
+  stage.choreography.audio.sfxFadeOut = true;
+  stage.choreography.audio.sfxFadeOutMs = 800;
+
+  const adapter = createChoreographyAdapter();
+  await adapter.playPreSwap({ tokenDoc, stage });
+
+  const trimmedSection = env.sequencerCalls.flat().find((s) => s.kind === "sound" && !s.persist);
+  assert.ok(trimmedSection);
+  assert.equal(trimmedSection.duration, 2500);
+  assert.equal(trimmedSection.fadeOut?.duration, 800);
+
+  // When max duration exceeds source duration, cap to source duration so Sequencer never loops the sound
+  env.sequencerCalls.length = 0;
+  stage.choreography.audio.sfxMaxDurationMs = 9000;
+  await adapter.playPreSwap({ tokenDoc, stage });
+  const cappedSection = env.sequencerCalls.flat().find((s) => s.kind === "sound" && !s.persist);
+  assert.equal(cappedSection.duration, 6000);
+
+  // Fallback mode stops Sound at trimmed duration and triggers fade inside the trimmed window
+  globalThis.game.modules.set("sequencer", { id: "sequencer", active: false });
+  const events = [];
+  globalThis.foundry.audio.AudioHelper.play = async () => ({
+    duration: 5.0,
+    playing: true,
+    fade: (vol, opts) => events.push({ kind: "fade", vol, opts }),
+    stop: () => events.push({ kind: "stop" })
+  });
+
+  stage.choreography.audio.sfxSourceDurationMs = 5000;
+  stage.choreography.audio.sfxMaxDurationMs = 50;
+  stage.choreography.audio.sfxFadeOut = true;
+  stage.choreography.audio.sfxFadeOutMs = 25;
+  await adapter.playPreSwap({ tokenDoc, stage });
+  await new Promise((resolve) => setTimeout(resolve, 90));
+
+  const fadeEvt = events.find((e) => e.kind === "fade");
+  const stopEvt = events.find((e) => e.kind === "stop");
+  assert.ok(fadeEvt, "Expected fade to fire within trimmed duration");
+  assert.equal(fadeEvt.opts.duration, 25);
+  assert.ok(stopEvt, "Expected sound.stop() to enforce trimmed max duration in fallback mode");
+});
+
+test("probeAudioDurationMs reads HTML5 audio metadata and formatDurationMs formats readouts", async () => {
+  const prevAudio = globalThis.Audio;
+  try {
+    globalThis.Audio = class FakeAudio {
+      set src(_val) {
+        this.duration = 4.25;
+        queueMicrotask(() => this.onloadedmetadata?.());
+      }
+    };
+    const ms = await probeAudioDurationMs("sfx/test_probe.ogg");
+    assert.equal(ms, 4250);
+    assert.equal(formatDurationMs(ms), "4.25s (4250 ms)");
+    assert.equal(formatDurationMs(null), "");
+  } finally {
+    globalThis.Audio = prevAudio;
+  }
+});
+
+test("scheduleSoundPlaybackEnvelope handles trim + fade and returns cancel handle; isVideoMediaPath identifies video files", async () => {
+  assert.equal(isVideoMediaPath("fx/aura.webm"), true);
+  assert.equal(isVideoMediaPath("fx/burst.MP4?cache=1"), true);
+  assert.equal(isVideoMediaPath("fx/spark.webp"), false);
+
+  const events = [];
+  const fakeSound = {
+    duration: 4.0,
+    playing: true,
+    fade: (vol, opts) => events.push({ kind: "fade", vol, opts }),
+    stop: () => events.push({ kind: "stop" })
+  };
+
+  const cancel = scheduleSoundPlaybackEnvelope(fakeSound, {
+    volume: 0.6,
+    maxDurationMs: 40,
+    fadeOut: true,
+    fadeOutMs: 20
+  });
+  // Cancelling immediately should prevent scheduled fade/stop timers from firing
+  cancel();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(events.length, 0);
 });

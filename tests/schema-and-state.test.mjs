@@ -133,3 +133,34 @@ test("schema normalizes SFX fadeOut toggle and duration cleanly", () => {
   });
   assert.equal(zeroFade.stages[0].choreography.audio.sfxFadeOutMs, 0);
 });
+
+test("schema normalizes SFX max duration limit and source duration metadata cleanly", () => {
+  setupFoundryMock();
+  const stage = createDefaultStage(1);
+  assert.equal(stage.choreography.audio.sfxMaxDurationEnabled, false);
+  assert.equal(stage.choreography.audio.sfxMaxDurationMs, 2000);
+  assert.equal(stage.choreography.audio.sfxSourceDurationMs, null);
+
+  const normalized = validateAndNormalizeProfile({
+    name: "Trimmed SFX",
+    stages: [
+      {
+        label: "Stage 1",
+        choreography: {
+          audio: {
+            sfxFile: "sfx/epic_roar.ogg",
+            sfxMaxDurationEnabled: true,
+            sfxMaxDurationMs: "3500",
+            sfxSourceDurationMs: "8450.6",
+            sfxFadeOut: true,
+            sfxFadeOutMs: 1000
+          }
+        }
+      }
+    ]
+  });
+
+  assert.equal(normalized.stages[0].choreography.audio.sfxMaxDurationEnabled, true);
+  assert.equal(normalized.stages[0].choreography.audio.sfxMaxDurationMs, 3500);
+  assert.equal(normalized.stages[0].choreography.audio.sfxSourceDurationMs, 8451);
+});

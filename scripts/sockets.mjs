@@ -1,4 +1,5 @@
 import { CAMERA_AUDIENCE, CAMERA_POST_BEHAVIOR, CHOREOGRAPHY_LAYERS, MODULE_ID, SETTINGS, SOCKET_EVENTS } from "./constants.mjs";
+import { getEffectiveAudioVolume, scheduleSoundPlaybackEnvelope } from "./core/choreography.mjs";
 import { log } from "./localization.mjs";
 import { getSetting } from "./settings.mjs";
 
@@ -44,8 +45,7 @@ async function handleFallbackSound(payload) {
   if (!payload?.src) return;
   if (payload.sceneId && globalThis.canvas?.scene?.id !== payload.sceneId) return;
 
-  const multiplier = Math.min(1, Math.max(0, Number(getSetting(SETTINGS.SFX_VOLUME_MULTIPLIER, 1.0))));
-  const effectiveVolume = Math.min(1, Math.max(0, (Number(payload.volume ?? 0.8)) * multiplier));
+  const effectiveVolume = getEffectiveAudioVolume(payload.volume ?? 0.8);
   if (effectiveVolume <= 0) return;
 
   const playNow = async () => {
@@ -55,17 +55,12 @@ async function handleFallbackSound(payload) {
       { src: payload.src, volume: effectiveVolume, loop: false, channel: "interface" },
       false
     );
-    const fadeOutMs = payload.fadeOut ? Math.max(0, Number(payload.fadeOutMs) || 0) : 0;
-    const durationMs = Number.isFinite(sound?.duration) && sound.duration > 0 ? sound.duration * 1000 : 0;
-    if (fadeOutMs > 0 && durationMs > 0 && typeof sound?.fade === "function") {
-      const actualFadeMs = Math.min(fadeOutMs, durationMs);
-      const waitMs = Math.max(0, durationMs - actualFadeMs);
-      setTimeout(() => {
-        if (sound.playing !== false) {
-          sound.fade(0, { duration: actualFadeMs, from: effectiveVolume });
-        }
-      }, waitMs);
-    }
+    scheduleSoundPlaybackEnvelope(sound, {
+      volume: effectiveVolume,
+      maxDurationMs: payload.maxDurationMs,
+      fadeOut: Boolean(payload.fadeOut),
+      fadeOutMs: payload.fadeOutMs
+    });
   };
 
   const delayMs = Math.max(0, Number(payload.delayMs) || 0);

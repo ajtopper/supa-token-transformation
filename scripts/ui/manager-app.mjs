@@ -22,7 +22,16 @@ import {
 } from "../core/schema.mjs";
 import { getActorProfiles, getRuntimeState, saveActorProfiles } from "../core/state-store.mjs";
 import { inspectActorAttributeKeys, getSystemPresets } from "../core/schema-inspector.mjs";
-import { createChoreographyAdapter, isAnimatedImageCaveatPath } from "../core/choreography.mjs";
+import {
+  createChoreographyAdapter,
+  formatDurationMs,
+  getEffectiveAudioVolume,
+  isAnimatedImageCaveatPath,
+  isVideoMediaPath,
+  probeAudioDurationMs,
+  resolvePreviewMediaPath,
+  scheduleSoundPlaybackEnvelope
+} from "../core/choreography.mjs";
 import { activateStage, nextStage, previousStage, revertToBase } from "../core/transformer.mjs";
 import {
   deleteLinkedMacros,
@@ -119,6 +128,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       removeEffectRule: TransformationManagerApp.#onRemoveEffectRule,
       applyPresetKey: TransformationManagerApp.#onApplyPresetKey,
       browseFile: TransformationManagerApp.#onBrowseFile,
+      previewMedia: TransformationManagerApp.#onPreviewMedia,
       openTokenizer: TransformationManagerApp.#onOpenTokenizer,
       discardChanges: TransformationManagerApp.#onDiscardChanges
     }
@@ -149,6 +159,17 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     this._activeTab = "visuals"; // "visuals" | "bonuses" | "choreography"
     this._draftProfile = null;
     this._isDirty = false;
+    this._mediaPreviews = new Map();
+  }
+
+  render(options) {
+    this._stopAllMediaPreviews();
+    return super.render(options);
+  }
+
+  async close(options = {}) {
+    this._stopAllMediaPreviews();
+    return super.close(options);
   }
 
   /**
@@ -346,6 +367,22 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       showPrefixSuffixInputs: editingStage?.naming?.mode === NAME_MODES.PREFIX_SUFFIX,
       sfxVolumePct: `${Math.round((Number(editingStage?.choreography?.audio?.sfxVolume ?? 0.8) || 0) * 100)}%`,
       ambientVolumePct: `${Math.round((Number(editingStage?.choreography?.audio?.ambientVolume ?? 0.5) || 0) * 100)}%`,
+      ...(() => {
+        const sfxSourceMs = Number(editingStage?.choreography?.audio?.sfxSourceDurationMs) || 0;
+        const sfxMaxMs = Number(editingStage?.choreography?.audio?.sfxMaxDurationMs) || 2000;
+        const sliderMax = sfxSourceMs > 0 ? sfxSourceMs : Math.max(10000, sfxMaxMs);
+        const effectiveMax = sfxSourceMs > 0 ? Math.min(sfxMaxMs, sfxSourceMs) : sfxMaxMs;
+        return {
+          sfxDurationSliderMax: sliderMax,
+          sfxMaxDurationSliderValue: Math.min(sliderMax, Math.max(50, effectiveMax)),
+          sfxMaxDurationLabel: formatDurationMs(effectiveMax),
+          sfxSourceDurationLabel: sfxSourceMs > 0
+            ? format("SUPA_TRANSFORM.Choreography.SfxLoadedDuration", { duration: formatDurationMs(sfxSourceMs) })
+            : (editingStage?.choreography?.audio?.sfxFile
+                ? localize("SUPA_TRANSFORM.Choreography.SfxDurationUnknown")
+                : "")
+        };
+      })(),
       hasTokenizer2: Boolean(
         globalThis.game?.modules?.get?.("tokenizer-2")?.active
         && (globalThis.game?.modules?.get?.("tokenizer-2")?.api?.openEditorStandalone
@@ -445,6 +482,96 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       if (footer) footer.dataset.dirty = "true";
     };
 
+    const syncSfxDurationUi = (nextSourceMs, nextMaxMs) => {
+      const sourceInput = root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]');
+      const readoutEl = root.querySelector("[data-sfx-source-duration]");
+      const sliderEl = root.querySelector("[data-sfx-duration-slider]");
+      const maxInputEl = root.querySelector('[name="stage.choreography.audio.sfxMaxDurationMs"]');
+      const maxReadoutEl = root.querySelector("[data-sfx-max-readout]");
+
+      if (sourceInput) sourceInput.value = nextSourceMs > 0 ? String(nextSourceMs) : "";
+      if (readoutEl) {
+        const fileVal = root.querySelector('[name="stage.choreography.audio.sfxFile"]')?.value?.trim();
+        if (nextSourceMs > 0) {
+          readoutEl.textContent = format("SUPA_TRANSFORM.Choreography.SfxLoadedDuration", {
+            duration: formatDurationMs(nextSourceMs)
+          });
+          readoutEl.classList.remove("hidden");
+        } else if (fileVal) {
+          readoutEl.textContent = localize("SUPA_TRANSFORM.Choreography.SfxDurationUnknown");
+          readoutEl.classList.remove("hidden");
+        } else {
+          readoutEl.textContent = "";
+          readoutEl.classList.add("hidden");
+        }
+      }
+
+      const currentMax = Number(nextMaxMs ?? maxInputEl?.value) || 2000;
+      const effectiveMax = nextSourceMs > 0 ? Math.min(currentMax, nextSourceMs) : currentMax;
+      const sliderCeiling = nextSourceMs > 0 ? nextSourceMs : Math.max(10000, currentMax);
+      if (sliderEl) {
+        sliderEl.max = String(sliderCeiling);
+        sliderEl.value = String(Math.min(sliderCeiling, Math.max(50, effectiveMax)));
+        sliderEl.setAttribute("aria-valuetext", formatDurationMs(effectiveMax));
+      }
+      if (maxReadoutEl) {
+        maxReadoutEl.textContent = formatDurationMs(effectiveMax);
+      }
+    };
+
+    const refreshSfxProbe = async (fileSrc, { markDirty = false } = {}) => {
+      const trimmed = typeof fileSrc === "string" ? fileSrc.trim() : "";
+      if (!trimmed) {
+        const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
+        if (st?.choreography?.audio) st.choreography.audio.sfxSourceDurationMs = null;
+        syncSfxDurationUi(0);
+        return;
+      }
+      const readoutEl = root.querySelector("[data-sfx-source-duration]");
+      if (readoutEl && !Number(root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value)) {
+        readoutEl.textContent = localize("SUPA_TRANSFORM.Choreography.SfxReadingDuration");
+        readoutEl.classList.remove("hidden");
+      }
+      const probedMs = await probeAudioDurationMs(trimmed);
+      if (!this.element || root.querySelector('[name="stage.choreography.audio.sfxFile"]')?.value?.trim() !== trimmed) {
+        return;
+      }
+      const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
+      if (st?.choreography?.audio) {
+        st.choreography.audio.sfxSourceDurationMs = probedMs;
+      }
+      const currentMaxInput = root.querySelector('[name="stage.choreography.audio.sfxMaxDurationMs"]');
+      if (probedMs && currentMaxInput && Number(currentMaxInput.value) > probedMs) {
+        currentMaxInput.value = String(probedMs);
+        if (st?.choreography?.audio) st.choreography.audio.sfxMaxDurationMs = probedMs;
+        if (markDirty) markDirtyUi();
+      }
+      syncSfxDurationUi(probedMs ?? 0, currentMaxInput?.value);
+    };
+
+    const sfxDurationSlider = root.querySelector("[data-sfx-duration-slider]");
+    if (sfxDurationSlider) {
+      sfxDurationSlider.addEventListener("input", () => {
+        markDirtyUi();
+        const maxInputEl = root.querySelector('[name="stage.choreography.audio.sfxMaxDurationMs"]');
+        if (maxInputEl) maxInputEl.value = sfxDurationSlider.value;
+        const sourceMs = Number(root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value) || 0;
+        syncSfxDurationUi(sourceMs, sfxDurationSlider.value);
+      });
+      sfxDurationSlider.addEventListener("change", () => {
+        markDirtyUi();
+        const maxInputEl = root.querySelector('[name="stage.choreography.audio.sfxMaxDurationMs"]');
+        if (maxInputEl) maxInputEl.value = sfxDurationSlider.value;
+        this._captureFormIntoDraft();
+      });
+    }
+
+    const initialSfxFile = root.querySelector('[name="stage.choreography.audio.sfxFile"]')?.value?.trim();
+    const initialSourceMs = Number(root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value) || 0;
+    if (initialSfxFile && initialSourceMs <= 0) {
+      void refreshSfxProbe(initialSfxFile, { markDirty: false });
+    }
+
     // Keep draft synchronized with inline field edits and surface dirty indicator immediately
     root.querySelectorAll("[data-stage-field]").forEach((el) => {
       el.addEventListener("input", () => {
@@ -459,10 +586,26 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
           const readout = root.querySelector(`[data-volume-readout="${el.name}"]`);
           if (readout) readout.textContent = pct;
         }
+        if (el.name === "stage.choreography.audio.sfxMaxDurationMs") {
+          const sourceMs = Number(root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value) || 0;
+          syncSfxDurationUi(sourceMs, el.value);
+        }
       });
 
       el.addEventListener("change", () => {
         markDirtyUi();
+        if (el.name === "stage.choreography.audio.sfxFile") {
+          this._stopMediaPreview("sfx");
+          const sourceInput = root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]');
+          if (sourceInput) sourceInput.value = "";
+          void refreshSfxProbe(el.value, { markDirty: true });
+        } else if (el.name === "stage.choreography.audio.ambientFile") {
+          this._stopMediaPreview("ambient");
+        } else if (el.name === "stage.choreography.burst.file") {
+          this._stopMediaPreview("burst");
+        } else if (el.name === "stage.choreography.aura.file") {
+          this._stopMediaPreview("aura");
+        }
         if (el.name === "stage.visuals.ring.enabled" && el.checked) {
           const overrideCb = root.querySelector('[name="stage.visuals.ring.override"]');
           if (overrideCb && !overrideCb.checked) overrideCb.checked = true;
@@ -1055,6 +1198,187 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       }
     });
     fp.render(true);
+  }
+
+  _setPreviewButtonState(kind, isPlaying) {
+    const root = this.element;
+    if (!root?.querySelectorAll) return;
+    const labelKey = isPlaying
+      ? "SUPA_TRANSFORM.Choreography.PreviewStop"
+      : "SUPA_TRANSFORM.Choreography.PreviewPlay";
+    const label = localize(labelKey);
+
+    root.querySelectorAll(`[data-action="previewMedia"][data-preview-kind="${kind}"]`).forEach((btn) => {
+      if (btn.closest?.("[data-preview-box]")) return;
+      btn.setAttribute("aria-pressed", String(isPlaying));
+      btn.setAttribute("aria-label", label);
+      btn.setAttribute("data-tooltip", label);
+      btn.classList.toggle("btn-secondary", isPlaying);
+      btn.classList.toggle("btn-outline", !isPlaying);
+      const icon = btn.querySelector("i");
+      if (icon) {
+        icon.classList.toggle("fa-play", !isPlaying);
+        icon.classList.toggle("fa-stop", isPlaying);
+      }
+    });
+  }
+
+  _stopMediaPreview(kind) {
+    const active = this._mediaPreviews?.get(kind);
+    if (active) {
+      this._mediaPreviews.delete(kind);
+      try {
+        active.stop?.();
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+    this._setPreviewButtonState(kind, false);
+  }
+
+  _stopAllMediaPreviews() {
+    if (!this._mediaPreviews) return;
+    for (const kind of Array.from(this._mediaPreviews.keys())) {
+      this._stopMediaPreview(kind);
+    }
+  }
+
+  static async #onPreviewMedia(_ev, target) {
+    const kind = target?.dataset?.previewKind;
+    if (!kind) return;
+
+    if (this._mediaPreviews?.has(kind)) {
+      this._stopMediaPreview(kind);
+      return;
+    }
+
+    const root = this.element;
+    const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
+    const ch = st?.choreography ?? {};
+    const fieldNameByKind = {
+      burst: "stage.choreography.burst.file",
+      aura: "stage.choreography.aura.file",
+      sfx: "stage.choreography.audio.sfxFile",
+      ambient: "stage.choreography.audio.ambientFile"
+    };
+    const defaultValueByKind = {
+      burst: ch.burst?.file,
+      aura: ch.aura?.file,
+      sfx: ch.audio?.sfxFile,
+      ambient: ch.audio?.ambientFile
+    };
+
+    const rawSrc = (
+      root?.querySelector?.(`[name="${fieldNameByKind[kind]}"]`)?.value
+      ?? defaultValueByKind[kind]
+      ?? ""
+    ).trim();
+
+    if (!rawSrc) {
+      globalThis.ui?.notifications?.warn?.(localize("SUPA_TRANSFORM.Notifications.PreviewNoFile"));
+      return;
+    }
+
+    const resolvedSrc = resolvePreviewMediaPath(rawSrc);
+
+    if (kind === "sfx" || kind === "ambient") {
+      const AudioHelperClass = globalThis.foundry?.audio?.AudioHelper ?? globalThis.AudioHelper;
+      if (typeof AudioHelperClass?.play !== "function") return;
+
+      const rawVol = kind === "sfx"
+        ? (root?.querySelector?.('[name="stage.choreography.audio.sfxVolume"]')?.value ?? ch.audio?.sfxVolume ?? 0.8)
+        : (root?.querySelector?.('[name="stage.choreography.audio.ambientVolume"]')?.value ?? ch.audio?.ambientVolume ?? 0.5);
+      const effectiveVolume = getEffectiveAudioVolume(rawVol);
+      if (effectiveVolume <= 0) return;
+
+      const loop = kind === "ambient";
+      const sound = await AudioHelperClass.play(
+        { src: resolvedSrc, volume: effectiveVolume, loop, channel: "interface" },
+        false
+      );
+      if (!sound) return;
+
+      let cancelEnvelope = null;
+      if (kind === "sfx") {
+        const limitCb = root?.querySelector?.('[name="stage.choreography.audio.sfxMaxDurationEnabled"]');
+        const limitEnabled = limitCb ? Boolean(limitCb.checked) : Boolean(ch.audio?.sfxMaxDurationEnabled);
+        const maxDurationMs = limitEnabled
+          ? Math.max(0, Number(root?.querySelector?.('[name="stage.choreography.audio.sfxMaxDurationMs"]')?.value ?? ch.audio?.sfxMaxDurationMs) || 0)
+          : 0;
+        const fadeCb = root?.querySelector?.('[name="stage.choreography.audio.sfxFadeOut"]');
+        const fadeOut = fadeCb ? Boolean(fadeCb.checked) : Boolean(ch.audio?.sfxFadeOut);
+        const fadeOutMs = fadeOut
+          ? Math.max(0, Number(root?.querySelector?.('[name="stage.choreography.audio.sfxFadeOutMs"]')?.value ?? ch.audio?.sfxFadeOutMs) || 0)
+          : 0;
+
+        cancelEnvelope = scheduleSoundPlaybackEnvelope(sound, {
+          volume: effectiveVolume,
+          maxDurationMs,
+          fadeOut,
+          fadeOutMs,
+          onEnded: () => this._stopMediaPreview(kind)
+        });
+      }
+
+      const onSoundEnd = () => this._stopMediaPreview(kind);
+      sound.addEventListener?.("end", onSoundEnd);
+      sound.addEventListener?.("stop", onSoundEnd);
+
+      this._mediaPreviews.set(kind, {
+        stop: () => {
+          cancelEnvelope?.();
+          sound.removeEventListener?.("end", onSoundEnd);
+          sound.removeEventListener?.("stop", onSoundEnd);
+          if (sound.playing !== false) sound.stop?.();
+        }
+      });
+      this._setPreviewButtonState(kind, true);
+      return;
+    }
+
+    const previewBox = root?.querySelector?.(`[data-preview-box="${kind}"]`);
+    const videoEl = previewBox?.querySelector?.("[data-preview-video]");
+    const imgEl = previewBox?.querySelector?.("[data-preview-img]");
+    if (previewBox && (videoEl || imgEl)) {
+      const useVideo = isVideoMediaPath(resolvedSrc) && Boolean(videoEl);
+      if (useVideo) {
+        if (imgEl) {
+          imgEl.classList.add("hidden");
+          imgEl.removeAttribute?.("src");
+        }
+        videoEl.src = resolvedSrc;
+        videoEl.loop = true;
+        videoEl.muted = true;
+        videoEl.classList.remove("hidden");
+        void videoEl.play?.()?.catch?.(() => {});
+      } else if (imgEl) {
+        if (videoEl) {
+          videoEl.pause?.();
+          videoEl.classList.add("hidden");
+          videoEl.removeAttribute?.("src");
+        }
+        imgEl.src = resolvedSrc;
+        imgEl.classList.remove("hidden");
+      }
+      previewBox.classList.remove("hidden");
+    }
+
+    this._mediaPreviews.set(kind, {
+      stop: () => {
+        if (videoEl) {
+          videoEl.pause?.();
+          videoEl.classList.add("hidden");
+          videoEl.removeAttribute?.("src");
+          videoEl.load?.();
+        }
+        if (imgEl) {
+          imgEl.classList.add("hidden");
+          imgEl.removeAttribute?.("src");
+        }
+        previewBox?.classList?.add("hidden");
+      }
+    });
+    this._setPreviewButtonState(kind, true);
   }
 
   static async #onOpenTokenizer(_ev, target) {

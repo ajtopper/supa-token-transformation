@@ -441,6 +441,36 @@
                 >
                   <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
                 </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="previewMedia"
+                  data-preview-kind="burst"
+                  aria-pressed="false"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                >
+                  <i class="fa-solid fa-play" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div class="hidden mt-1.5 rounded-lg border border-base-300 bg-base-100/90 p-2" data-preview-box="burst">
+                <div class="flex items-center justify-between text-[11px] opacity-75 mb-1">
+                  <span>{{localize "SUPA_TRANSFORM.Choreography.PreviewLabel"}}</span>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-ghost"
+                    data-action="previewMedia"
+                    data-preview-kind="burst"
+                    data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewStop'}}"
+                    aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewStop'}}"
+                  >
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <div class="flex items-center justify-center rounded bg-black/50 h-32 overflow-hidden">
+                  <video class="hidden max-h-32 max-w-full object-contain" data-preview-video autoplay loop muted playsinline></video>
+                  <img class="hidden max-h-32 max-w-full object-contain" data-preview-img alt="{{localize 'SUPA_TRANSFORM.Choreography.PreviewLabel'}}" />
+                </div>
               </div>
             </div>
             <div>
@@ -493,6 +523,36 @@
                 >
                   <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
                 </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="previewMedia"
+                  data-preview-kind="aura"
+                  aria-pressed="false"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                >
+                  <i class="fa-solid fa-play" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div class="hidden mt-1.5 rounded-lg border border-base-300 bg-base-100/90 p-2" data-preview-box="aura">
+                <div class="flex items-center justify-between text-[11px] opacity-75 mb-1">
+                  <span>{{localize "SUPA_TRANSFORM.Choreography.PreviewLabel"}}</span>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-ghost"
+                    data-action="previewMedia"
+                    data-preview-kind="aura"
+                    data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewStop'}}"
+                    aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewStop'}}"
+                  >
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <div class="flex items-center justify-center rounded bg-black/50 h-32 overflow-hidden">
+                  <video class="hidden max-h-32 max-w-full object-contain" data-preview-video autoplay loop muted playsinline></video>
+                  <img class="hidden max-h-32 max-w-full object-contain" data-preview-img alt="{{localize 'SUPA_TRANSFORM.Choreography.PreviewLabel'}}" />
+                </div>
               </div>
             </div>
             <div>
@@ -514,7 +574,11 @@
           <legend class="text-xs font-semibold px-1">{{localize "SUPA_TRANSFORM.Choreography.AudioTitle"}}</legend>
           <div class="grid grid-cols-1 @sm:grid-cols-3 gap-2">
             <div>
-              <label for="supa-sfx-file" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.SfxFile"}}</label>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <label for="supa-sfx-file" class="text-xs">{{localize "SUPA_TRANSFORM.Choreography.SfxFile"}}</label>
+                <span class="text-[11px] supa-num opacity-75 {{#unless sfxSourceDurationLabel}}hidden{{/unless}}" data-sfx-source-duration>{{sfxSourceDurationLabel}}</span>
+              </div>
+              <input type="hidden" name="stage.choreography.audio.sfxSourceDurationMs" data-stage-field value="{{editingStage.choreography.audio.sfxSourceDurationMs}}" />
               <div class="flex gap-1">
                 <input id="supa-sfx-file" type="text" class="input input-sm flex-1" name="stage.choreography.audio.sfxFile" data-stage-field value="{{editingStage.choreography.audio.sfxFile}}" />
                 <button
@@ -527,6 +591,17 @@
                   aria-label="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
                 >
                   <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="previewMedia"
+                  data-preview-kind="sfx"
+                  aria-pressed="false"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                >
+                  <i class="fa-solid fa-play" aria-hidden="true"></i>
                 </button>
               </div>
             </div>
@@ -541,14 +616,41 @@
               <label for="supa-sfx-delay" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.SfxDelayMs"}}</label>
               <input id="supa-sfx-delay" type="number" step="50" class="input input-sm w-full" name="stage.choreography.audio.sfxDelayMs" data-stage-field value="{{editingStage.choreography.audio.sfxDelayMs}}" />
             </div>
-            <div class="@sm:col-span-3 flex flex-wrap items-center gap-3 pt-1">
-              <label class="flex items-center gap-2 text-xs cursor-pointer">
-                <input type="checkbox" class="checkbox" name="stage.choreography.audio.sfxFadeOut" data-stage-field data-toggle-section="stage.choreography.audio.sfxFadeOut" {{#if editingStage.choreography.audio.sfxFadeOut}}checked{{/if}} />
-                <span>{{localize "SUPA_TRANSFORM.Choreography.SfxFadeOut"}}</span>
-              </label>
-              <div class="flex items-center gap-2 {{#unless editingStage.choreography.audio.sfxFadeOut}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxFadeOut">
-                <label for="supa-sfx-fadeout-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxFadeOutMs"}}</label>
-                <input id="supa-sfx-fadeout-ms" type="number" min="0" step="50" class="input input-sm w-28" name="stage.choreography.audio.sfxFadeOutMs" data-stage-field value="{{editingStage.choreography.audio.sfxFadeOutMs}}" />
+            <div class="@sm:col-span-3 flex flex-col gap-2 pt-1">
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-2 text-xs cursor-pointer">
+                  <input type="checkbox" class="checkbox" name="stage.choreography.audio.sfxMaxDurationEnabled" data-stage-field data-toggle-section="stage.choreography.audio.sfxMaxDurationEnabled" {{#if editingStage.choreography.audio.sfxMaxDurationEnabled}}checked{{/if}} />
+                  <span>{{localize "SUPA_TRANSFORM.Choreography.SfxLimitDuration"}}</span>
+                </label>
+                <div class="flex flex-1 min-w-[220px] flex-wrap items-center gap-2 {{#unless editingStage.choreography.audio.sfxMaxDurationEnabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxMaxDurationEnabled">
+                  <input
+                    id="supa-sfx-max-slider"
+                    type="range"
+                    min="50"
+                    max="{{sfxDurationSliderMax}}"
+                    step="50"
+                    class="range range-xs flex-1 min-w-[120px]"
+                    data-sfx-duration-slider
+                    value="{{sfxMaxDurationSliderValue}}"
+                    aria-label="{{localize 'SUPA_TRANSFORM.Choreography.SfxMaxDurationMs'}}"
+                    aria-valuetext="{{sfxMaxDurationLabel}}"
+                  />
+                  <div class="flex items-center gap-1.5">
+                    <label for="supa-sfx-max-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxMaxDurationMs"}}</label>
+                    <input id="supa-sfx-max-ms" type="number" min="50" step="50" class="input input-sm w-24" name="stage.choreography.audio.sfxMaxDurationMs" data-stage-field value="{{editingStage.choreography.audio.sfxMaxDurationMs}}" />
+                    <span class="text-[11px] supa-num opacity-75" data-sfx-max-readout>{{sfxMaxDurationLabel}}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-2 text-xs cursor-pointer">
+                  <input type="checkbox" class="checkbox" name="stage.choreography.audio.sfxFadeOut" data-stage-field data-toggle-section="stage.choreography.audio.sfxFadeOut" {{#if editingStage.choreography.audio.sfxFadeOut}}checked{{/if}} />
+                  <span>{{localize "SUPA_TRANSFORM.Choreography.SfxFadeOut"}}</span>
+                </label>
+                <div class="flex items-center gap-2 {{#unless editingStage.choreography.audio.sfxFadeOut}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxFadeOut">
+                  <label for="supa-sfx-fadeout-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxFadeOutMs"}}</label>
+                  <input id="supa-sfx-fadeout-ms" type="number" min="0" step="50" class="input input-sm w-28" name="stage.choreography.audio.sfxFadeOutMs" data-stage-field value="{{editingStage.choreography.audio.sfxFadeOutMs}}" />
+                </div>
               </div>
             </div>
             <div class="@sm:col-span-2">
@@ -565,6 +667,17 @@
                   aria-label="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
                 >
                   <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="previewMedia"
+                  data-preview-kind="ambient"
+                  aria-pressed="false"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                >
+                  <i class="fa-solid fa-play" aria-hidden="true"></i>
                 </button>
               </div>
             </div>

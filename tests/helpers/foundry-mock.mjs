@@ -307,6 +307,7 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
     tieToDocuments(docs) { this._current.tied = docs.map((d) => d.id); return this; }
     volume(v) { this._current.volume = v; return this; }
     delay(ms) { this._current.delay = ms; return this; }
+    duration(ms) { this._current.duration = ms; return this; }
     fadeOutAudio(ms, opts) { this._current.fadeOut = { duration: ms, ...(opts ?? {}) }; return this; }
     locally(b = true) { this._current.locally = b; return this; }
     async play() {

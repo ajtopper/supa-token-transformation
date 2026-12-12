@@ -222,3 +222,127 @@ test("TransformationManagerApp exposes direct deleteProfile button and deletes a
   assert.equal(getActorProfiles(actor).length, 0);
   assert.equal(app._draftProfile, null);
 });
+
+test("TransformationManagerApp prepares loaded SFX duration readout and max-duration slider context", async () => {
+  const env = setupFoundryMock();
+  const actor = new MockActor({ id: "boss-dur", name: "Chronos", type: "npc" });
+  const profile = createDefaultProfile({ name: "Form 1" });
+  profile.stages[0].choreography.audio.sfxFile = "sfx/powerup.ogg";
+  profile.stages[0].choreography.audio.sfxSourceDurationMs = 4250;
+  profile.stages[0].choreography.audio.sfxMaxDurationEnabled = true;
+  profile.stages[0].choreography.audio.sfxMaxDurationMs = 2100;
+  await saveActorProfiles(actor, [profile]);
+  env.actors.push(actor);
+
+  const app = TransformationManagerApp.openForActor(actor);
+  const ctx = await app._prepareContext();
+
+  assert.equal(ctx.sfxDurationSliderMax, 4250);
+  assert.equal(ctx.sfxSourceDurationLabel.includes("4.25s"), true);
+  assert.equal(ctx.sfxSourceDurationLabel.includes("4250"), true);
+  assert.equal(ctx.sfxMaxDurationLabel.includes("2.10s"), true);
+});
+
+test("TransformationManagerApp supports independent Play/Stop preview for sfx, ambient, burst, and aura", async () => {
+  const env = setupFoundryMock();
+  const actor = new MockActor({ id: "boss-prev", name: "Sylph", type: "npc" });
+  const profile = createDefaultProfile({ name: "Form 1" });
+  profile.stages[0].choreography.audio.sfxFile = "sfx/thunder.ogg";
+  profile.stages[0].choreography.audio.sfxVolume = 0.75;
+  profile.stages[0].choreography.audio.ambientFile = "sfx/wind_loop.ogg";
+  profile.stages[0].choreography.audio.ambientVolume = 0.4;
+  profile.stages[0].choreography.burst.file = "fx/burst.webm";
+  profile.stages[0].choreography.aura.file = "fx/aura.webm";
+  await saveActorProfiles(actor, [profile]);
+  env.actors.push(actor);
+
+  const stageHtml = fs.readFileSync(path.join(ROOT, "templates", "manager-stage-editor.hbs"), "utf8");
+  for (const kind of ["burst", "aura", "sfx", "ambient"]) {
+    assert.ok(
+      stageHtml.includes(`data-preview-kind="${kind}"`),
+      `Stage editor must expose Play preview control for ${kind}`
+    );
+  }
+
+  const played = [];
+  const stopped = [];
+  globalThis.foundry.audio.AudioHelper.play = async (opts) => {
+    const snd = {
+      src: opts.src,
+      volume: opts.volume,
+      loop: opts.loop,
+      duration: 2.0,
+      playing: true,
+      fade: () => {},
+      stop: () => {
+        snd.playing = false;
+        stopped.push(opts.src);
+      }
+    };
+    played.push(opts);
+    return snd;
+  };
+
+  const app = TransformationManagerApp.openForActor(actor);
+
+  // Play SFX and Ambient independently — starting ambient must NOT stop sfx
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.previewMedia.call(app, null, { dataset: { previewKind: "sfx" } });
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.previewMedia.call(app, null, { dataset: { previewKind: "ambient" } });
+  assert.equal(played.length, 2);
+  assert.equal(played[0].src, "sfx/thunder.ogg");
+  assert.equal(played[0].loop, false);
+  assert.equal(played[1].src, "sfx/wind_loop.ogg");
+  assert.equal(played[1].loop, true);
+  assert.equal(stopped.length, 0);
+
+  // Clicking SFX preview again stops ONLY SFX while ambient keeps playing
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.previewMedia.call(app, null, { dataset: { previewKind: "sfx" } });
+  assert.deepEqual(stopped, ["sfx/thunder.ogg"]);
+  assert.equal(app._mediaPreviews.has("ambient"), true);
+
+  // Closing the Manager stops remaining active previews cleanly
+  await app.close();
+  assert.deepEqual(stopped, ["sfx/thunder.ogg", "sfx/wind_loop.ogg"]);
+  assert.equal(app._mediaPreviews.size, 0);
+
+  // Burst and Aura video previews toggle independently via data-preview-box DOM
+  const classListStub = (initial = []) => {
+    const set = new Set(initial);
+    return {
+      add: (...c) => c.forEach((k) => set.add(k)),
+      remove: (...c) => c.forEach((k) => set.delete(k)),
+      toggle: (k, force) => (force === undefined ? (set.has(k) ? set.delete(k) : set.add(k)) : (force ? set.add(k) : set.delete(k))),
+      contains: (k) => set.has(k)
+    };
+  };
+  const makeMediaBox = () => {
+    const video = { src: "", loop: false, muted: false, classList: classListStub(["hidden"]), removeAttribute: () => { video.src = ""; }, play: async () => {}, pause: () => {} };
+    const img = { src: "", classList: classListStub(["hidden"]), removeAttribute: () => { img.src = ""; } };
+    return {
+      classList: classListStub(["hidden"]),
+      video,
+      img,
+      querySelector: (sel) => (sel === "[data-preview-video]" ? video : (sel === "[data-preview-img]" ? img : null))
+    };
+  };
+  const burstBox = makeMediaBox();
+  const auraBox = makeMediaBox();
+  app.element = {
+    querySelector: (sel) => (sel === '[data-preview-box="burst"]' ? burstBox : (sel === '[data-preview-box="aura"]' ? auraBox : null)),
+    querySelectorAll: () => []
+  };
+
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.previewMedia.call(app, null, { dataset: { previewKind: "burst" } });
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.previewMedia.call(app, null, { dataset: { previewKind: "aura" } });
+  assert.equal(burstBox.classList.contains("hidden"), false);
+  assert.equal(burstBox.video.src, "fx/burst.webm");
+  assert.equal(auraBox.classList.contains("hidden"), false);
+  assert.equal(auraBox.video.src, "fx/aura.webm");
+
+  // Stopping burst leaves aura playing
+  await TransformationManagerApp.DEFAULT_OPTIONS.actions.previewMedia.call(app, null, { dataset: { previewKind: "burst" } });
+  assert.equal(burstBox.classList.contains("hidden"), true);
+  assert.equal(auraBox.classList.contains("hidden"), false);
+  await app.close();
+  assert.equal(auraBox.classList.contains("hidden"), true);
+});

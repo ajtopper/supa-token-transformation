@@ -142,6 +142,9 @@ export function createDefaultStage(index = 1, overrides = {}) {
         sfxDelayMs: 0,
         sfxFadeOut: false,
         sfxFadeOutMs: 1000,
+        sfxMaxDurationEnabled: false,
+        sfxMaxDurationMs: 2000,
+        sfxSourceDurationMs: null,
         ambientFile: null,
         ambientVolume: 0.5
       },
@@ -272,6 +275,15 @@ export function normalizeStage(rawStage, index) {
         sfxFadeOutMs: (() => {
           const ms = toNullableNumber(s.choreography?.audio?.sfxFadeOutMs);
           return ms === null ? 1000 : Math.max(0, Math.round(ms));
+        })(),
+        sfxMaxDurationEnabled: Boolean(s.choreography?.audio?.sfxMaxDurationEnabled),
+        sfxMaxDurationMs: (() => {
+          const ms = toNullableNumber(s.choreography?.audio?.sfxMaxDurationMs);
+          return ms === null ? 2000 : Math.max(1, Math.round(ms));
+        })(),
+        sfxSourceDurationMs: (() => {
+          const ms = toNullableNumber(s.choreography?.audio?.sfxSourceDurationMs);
+          return ms !== null && ms > 0 ? Math.round(ms) : null;
         })(),
         ambientFile: toNullableString(s.choreography?.audio?.ambientFile),
         ambientVolume: Math.min(1, Math.max(0, toNullableNumber(s.choreography?.audio?.ambientVolume) ?? 0.5))
