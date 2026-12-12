@@ -1,5 +1,5 @@
 import { CAMERA_AUDIENCE, CAMERA_POST_BEHAVIOR, CHOREOGRAPHY_LAYERS, MODULE_ID, SETTINGS, SOCKET_EVENTS } from "./constants.mjs";
-import { getEffectiveAudioVolume, scheduleSoundPlaybackEnvelope } from "./core/choreography.mjs";
+import { getEffectiveAudioVolume, playLocalFoundrySound, scheduleSoundPlaybackEnvelope } from "./core/choreography.mjs";
 import { log } from "./localization.mjs";
 import { getSetting } from "./settings.mjs";
 
@@ -49,14 +49,17 @@ async function handleFallbackSound(payload) {
   if (effectiveVolume <= 0) return;
 
   const playNow = async () => {
-    const AudioHelperClass = globalThis.foundry?.audio?.AudioHelper ?? globalThis.AudioHelper;
-    if (typeof AudioHelperClass?.play !== "function") return;
-    const sound = await AudioHelperClass.play(
-      { src: payload.src, volume: effectiveVolume, loop: false, channel: "interface" },
-      false
-    );
+    const startMs = Math.max(0, Number(payload.startMs) || 0);
+    const sound = await playLocalFoundrySound({
+      src: payload.src,
+      volume: effectiveVolume,
+      loop: false,
+      startMs
+    });
+    if (!sound) return;
     scheduleSoundPlaybackEnvelope(sound, {
       volume: effectiveVolume,
+      startMs,
       maxDurationMs: payload.maxDurationMs,
       fadeOut: Boolean(payload.fadeOut),
       fadeOutMs: payload.fadeOutMs

@@ -617,31 +617,83 @@
               <input id="supa-sfx-delay" type="number" step="50" class="input input-sm w-full" name="stage.choreography.audio.sfxDelayMs" data-stage-field value="{{editingStage.choreography.audio.sfxDelayMs}}" />
             </div>
             <div class="@sm:col-span-3 flex flex-col gap-2 pt-1">
-              <div class="flex flex-wrap items-center gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <label class="flex items-center gap-2 text-xs cursor-pointer">
                   <input type="checkbox" class="checkbox" name="stage.choreography.audio.sfxMaxDurationEnabled" data-stage-field data-toggle-section="stage.choreography.audio.sfxMaxDurationEnabled" {{#if editingStage.choreography.audio.sfxMaxDurationEnabled}}checked{{/if}} />
                   <span>{{localize "SUPA_TRANSFORM.Choreography.SfxLimitDuration"}}</span>
                 </label>
-                <div class="flex flex-1 min-w-[220px] flex-wrap items-center gap-2 {{#unless editingStage.choreography.audio.sfxMaxDurationEnabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxMaxDurationEnabled">
-                  <input
-                    id="supa-sfx-max-slider"
-                    type="range"
-                    min="50"
-                    max="{{sfxDurationSliderMax}}"
-                    step="50"
-                    class="range range-xs flex-1 min-w-[120px]"
-                    data-sfx-duration-slider
-                    value="{{sfxMaxDurationSliderValue}}"
-                    aria-label="{{localize 'SUPA_TRANSFORM.Choreography.SfxMaxDurationMs'}}"
-                    aria-valuetext="{{sfxMaxDurationLabel}}"
-                  />
-                  <div class="flex items-center gap-1.5">
-                    <label for="supa-sfx-max-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxMaxDurationMs"}}</label>
-                    <input id="supa-sfx-max-ms" type="number" min="50" step="50" class="input input-sm w-24" name="stage.choreography.audio.sfxMaxDurationMs" data-stage-field value="{{editingStage.choreography.audio.sfxMaxDurationMs}}" />
-                    <span class="text-[11px] supa-num opacity-75" data-sfx-max-readout>{{sfxMaxDurationLabel}}</span>
+                <span class="text-[11px] supa-num opacity-80 {{#unless editingStage.choreography.audio.sfxMaxDurationEnabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxMaxDurationEnabled" data-sfx-clip-readout>{{sfxClipDurationLabel}} / {{sfxTimelineTotalLabel}}</span>
+              </div>
+
+              <div class="rounded-lg border border-base-300 bg-base-200/60 p-2.5 flex flex-col gap-2 {{#unless editingStage.choreography.audio.sfxMaxDurationEnabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxMaxDurationEnabled">
+                <div class="flex items-center justify-between text-[11px] supa-num opacity-80">
+                  <span>{{localize "SUPA_TRANSFORM.Choreography.SfxInLabel"}}: <strong data-sfx-in-readout>{{sfxInLabel}}</strong></span>
+                  <span>{{localize "SUPA_TRANSFORM.Choreography.SfxOutLabel"}}: <strong data-sfx-out-readout>{{sfxOutLabel}}</strong></span>
+                </div>
+
+                <div class="supa-sfx-timeline relative h-8 rounded-md border border-base-300 bg-base-100 select-none touch-none" data-sfx-timeline>
+                  <div
+                    class="absolute inset-y-0 bg-primary/25 border-x border-primary/70 pointer-events-none"
+                    data-sfx-range-fill
+                    style="left: {{sfxInPct}}%; width: {{sfxRangeWidthPct}}%;"
+                  ></div>
+                  <div
+                    class="supa-sfx-fade-zone absolute inset-y-0 pointer-events-none {{#unless sfxFadeWidthPct}}hidden{{/unless}}"
+                    data-sfx-fade-fill
+                    style="left: {{sfxFadeStartPct}}%; width: {{sfxFadeWidthPct}}%;"
+                  ></div>
+                  <div
+                    class="hidden absolute inset-y-0 w-0.5 bg-base-content pointer-events-none z-10"
+                    data-sfx-playhead
+                    style="left: {{sfxInPct}}%;"
+                  ></div>
+                  <button
+                    type="button"
+                    role="slider"
+                    tabindex="0"
+                    class="supa-sfx-handle supa-sfx-handle-in"
+                    data-sfx-handle="in"
+                    style="left: {{sfxInPct}}%;"
+                    aria-label="{{localize 'SUPA_TRANSFORM.Choreography.SfxInMarker'}}"
+                    aria-valuemin="0"
+                    aria-valuemax="{{editingStage.choreography.audio.sfxEndMs}}"
+                    aria-valuenow="{{editingStage.choreography.audio.sfxStartMs}}"
+                    aria-valuetext="{{sfxInLabel}}"
+                    data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxInMarker'}}"
+                  >
+                    <span aria-hidden="true">IN</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="slider"
+                    tabindex="0"
+                    class="supa-sfx-handle supa-sfx-handle-out"
+                    data-sfx-handle="out"
+                    style="left: {{sfxOutPct}}%;"
+                    aria-label="{{localize 'SUPA_TRANSFORM.Choreography.SfxOutMarker'}}"
+                    aria-valuemin="{{editingStage.choreography.audio.sfxStartMs}}"
+                    aria-valuemax="{{sfxTimelineTotalMs}}"
+                    aria-valuenow="{{editingStage.choreography.audio.sfxEndMs}}"
+                    aria-valuetext="{{sfxOutLabel}}"
+                    data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxOutMarker'}}"
+                  >
+                    <span aria-hidden="true">OUT</span>
+                  </button>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <label for="supa-sfx-start-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxInMs"}}</label>
+                    <input id="supa-sfx-start-ms" type="number" min="0" step="50" class="input input-xs w-24" name="stage.choreography.audio.sfxStartMs" data-stage-field value="{{editingStage.choreography.audio.sfxStartMs}}" />
+                    <label for="supa-sfx-end-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxOutMs"}}</label>
+                    <input id="supa-sfx-end-ms" type="number" min="50" step="50" class="input input-xs w-24" name="stage.choreography.audio.sfxEndMs" data-stage-field value="{{editingStage.choreography.audio.sfxEndMs}}" />
                   </div>
+                  <button type="button" class="btn btn-xs btn-ghost" data-action="resetSfxRange">
+                    <i class="fa-solid fa-arrows-left-right-to-line" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Choreography.SfxResetRange"}}
+                  </button>
                 </div>
               </div>
+
               <div class="flex flex-wrap items-center gap-3">
                 <label class="flex items-center gap-2 text-xs cursor-pointer">
                   <input type="checkbox" class="checkbox" name="stage.choreography.audio.sfxFadeOut" data-stage-field data-toggle-section="stage.choreography.audio.sfxFadeOut" {{#if editingStage.choreography.audio.sfxFadeOut}}checked{{/if}} />

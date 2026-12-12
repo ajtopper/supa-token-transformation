@@ -93,15 +93,108 @@ export function getEffectiveAudioVolume(baseVolume) {
   return Math.min(1, Math.max(0, (Number(baseVolume ?? 0.8)) * multiplier));
 }
 
+export function resolveSfxPlaybackRange(audio = {}, sourceDurationMs = 0) {
+  if (!audio?.sfxMaxDurationEnabled) {
+    return { enabled: false, startMs: 0, endMs: 0, clipDurationMs: 0 };
+  }
+  const totalMs = Math.max(0, Number(sourceDurationMs || audio.sfxSourceDurationMs) || 0);
+  let startMs = Math.max(0, Number(audio.sfxStartMs) || 0);
+  const parsedEnd = Number(audio.sfxEndMs);
+  let endMs = Number.isFinite(parsedEnd) && parsedEnd > 0
+    ? parsedEnd
+    : startMs + Math.max(0, Number(audio.sfxMaxDurationMs) || 0);
+
+  if (totalMs > 0) {
+    endMs = Math.min(endMs, totalMs);
+    startMs = Math.min(startMs, Math.max(0, endMs - 1));
+  }
+  if (endMs <= startMs) {
+    return { enabled: false, startMs: 0, endMs: 0, clipDurationMs: 0 };
+  }
+  return {
+    enabled: true,
+    startMs,
+    endMs,
+    clipDurationMs: Math.max(1, endMs - startMs)
+  };
+}
+
+/**
+ * Compute timeline geometry & percentages for the SFX In/Out trimmer player UI.
+ * @param {object} [audio]
+ * @returns {{ timelineTotalMs: number, sourceMs: number, startMs: number, endMs: number, clipDurationMs: number, inPct: number, outPct: number, rangeWidthPct: number, fadeWidthPct: number, fadeStartPct: number }}
+ */
+export function computeSfxTimelineMetrics(audio = {}) {
+  const sourceMs = Math.max(0, Number(audio.sfxSourceDurationMs) || 0);
+  const rawStart = Math.max(0, Number(audio.sfxStartMs) || 0);
+  const rawEnd = Number(audio.sfxEndMs) > 0
+    ? Number(audio.sfxEndMs)
+    : rawStart + (Number(audio.sfxMaxDurationMs) || 2000);
+
+  const timelineTotalMs = sourceMs > 0 ? sourceMs : Math.max(10000, rawEnd);
+  const endMs = Math.min(timelineTotalMs, Math.max(rawStart + 1, rawEnd));
+  const startMs = Math.min(rawStart, Math.max(0, endMs - 1));
+  const clipDurationMs = Math.max(1, endMs - startMs);
+
+  const inPct = Number(((startMs / timelineTotalMs) * 100).toFixed(3));
+  const outPct = Number(((endMs / timelineTotalMs) * 100).toFixed(3));
+  const rangeWidthPct = Number(Math.max(0, outPct - inPct).toFixed(3));
+
+  const fadeMs = audio.sfxFadeOut ? Math.min(clipDurationMs, Math.max(0, Number(audio.sfxFadeOutMs) || 0)) : 0;
+  const fadeWidthPct = Number(((fadeMs / timelineTotalMs) * 100).toFixed(3));
+  const fadeStartPct = Number(Math.max(inPct, outPct - fadeWidthPct).toFixed(3));
+
+  return {
+    timelineTotalMs,
+    sourceMs,
+    startMs,
+    endMs,
+    clipDurationMs,
+    inPct,
+    outPct,
+    rangeWidthPct,
+    fadeWidthPct,
+    fadeStartPct
+  };
+}
+
+/**
+ * Play a local Foundry Sound with optional millisecond start offset.
+ * Uses `game.audio.play` when `startMs > 0` (since `AudioHelper.play` drops `offset`).
+ * @param {{ src: string, volume?: number, loop?: boolean, startMs?: number }} options
+ * @returns {Promise<object|null>}
+ */
+export async function playLocalFoundrySound({ src, volume = 0.8, loop = false, startMs = 0 } = {}) {
+  const offsetSec = Math.max(0, Number(startMs) || 0) / 1000;
+  const gameAudio = globalThis.game?.audio;
+  if (offsetSec > 0 && typeof gameAudio?.play === "function") {
+    return gameAudio.play(src, {
+      volume,
+      loop,
+      offset: offsetSec,
+      context: gameAudio.interface
+    });
+  }
+  const AudioHelperClass = globalThis.foundry?.audio?.AudioHelper ?? globalThis.AudioHelper;
+  if (typeof AudioHelperClass?.play === "function") {
+    return AudioHelperClass.play(
+      { src, volume, loop, channel: "interface" },
+      false
+    );
+  }
+  return null;
+}
+
 /**
  * Schedule optional fadeout and max-duration stop on a playing Foundry Sound instance.
  * Returns a cleanup callback that clears all pending timers.
  * @param {object} sound
- * @param {{ volume?: number, maxDurationMs?: number, fadeOut?: boolean, fadeOutMs?: number, onEnded?: () => void }} [options]
+ * @param {{ volume?: number, startMs?: number, maxDurationMs?: number, fadeOut?: boolean, fadeOutMs?: number, onEnded?: () => void }} [options]
  * @returns {() => void}
  */
 export function scheduleSoundPlaybackEnvelope(sound, {
   volume = 0.8,
+  startMs = 0,
   maxDurationMs = 0,
   fadeOut = false,
   fadeOutMs = 0,
@@ -109,10 +202,11 @@ export function scheduleSoundPlaybackEnvelope(sound, {
 } = {}) {
   const timers = [];
   const trackMs = Number.isFinite(sound?.duration) && sound.duration > 0 ? sound.duration * 1000 : 0;
+  const remainingTrackMs = trackMs > 0 ? Math.max(0, trackMs - Math.max(0, Number(startMs) || 0)) : 0;
   const limitMs = Math.max(0, Number(maxDurationMs) || 0);
-  const effectiveTotalMs = (trackMs > 0 && limitMs > 0)
-    ? Math.min(trackMs, limitMs)
-    : (limitMs || trackMs);
+  const effectiveTotalMs = (remainingTrackMs > 0 && limitMs > 0)
+    ? Math.min(remainingTrackMs, limitMs)
+    : (limitMs || remainingTrackMs);
   const targetFadeMs = fadeOut ? Math.max(0, Number(fadeOutMs) || 0) : 0;
 
   if (targetFadeMs > 0 && effectiveTotalMs > 0 && typeof sound?.fade === "function") {
@@ -218,16 +312,11 @@ export function createChoreographyAdapter() {
 
       if (!hasBurst && !hasSfx) return;
 
-      const maxDurationMs = ch.audio?.sfxMaxDurationEnabled
-        ? Math.max(0, Number(ch.audio?.sfxMaxDurationMs) || 0)
-        : 0;
       let sourceDurationMs = Number(ch.audio?.sfxSourceDurationMs) || 0;
-      if (hasSfx && maxDurationMs > 0 && sourceDurationMs <= 0) {
+      if (hasSfx && ch.audio?.sfxMaxDurationEnabled && sourceDurationMs <= 0) {
         sourceDurationMs = (await probeAudioDurationMs(ch.audio.sfxFile)) ?? 0;
       }
-      const effectiveDurationMs = maxDurationMs > 0
-        ? (sourceDurationMs > 0 ? Math.min(maxDurationMs, sourceDurationMs) : maxDurationMs)
-        : 0;
+      const sfxRange = hasSfx ? resolveSfxPlaybackRange(ch.audio, sourceDurationMs) : { enabled: false, startMs: 0, endMs: 0, clipDurationMs: 0 };
 
       if (!isSequencerActive() || !token) {
         if (hasSfx) {
@@ -236,7 +325,8 @@ export function createChoreographyAdapter() {
             src: ch.audio.sfxFile,
             volume: ch.audio.sfxVolume,
             delayMs: ch.audio.sfxDelayMs,
-            maxDurationMs: effectiveDurationMs,
+            startMs: sfxRange.startMs,
+            maxDurationMs: sfxRange.clipDurationMs,
             fadeOut: Boolean(ch.audio.sfxFadeOut),
             fadeOutMs: Number(ch.audio.sfxFadeOutMs) || 0
           });
@@ -275,7 +365,10 @@ export function createChoreographyAdapter() {
           const fadeOutMs = ch.audio.sfxFadeOut ? Math.max(0, Number(ch.audio.sfxFadeOutMs) || 0) : 0;
           const snd = seq.sound().file(ch.audio.sfxFile).volume(effVol);
           if (ch.audio.sfxDelayMs > 0) snd.delay(ch.audio.sfxDelayMs);
-          if (effectiveDurationMs > 0 && typeof snd.duration === "function") snd.duration(effectiveDurationMs);
+          if (sfxRange.enabled) {
+            if (typeof snd.timeRange === "function") snd.timeRange(sfxRange.startMs, sfxRange.endMs);
+            else if (typeof snd.duration === "function") snd.duration(sfxRange.clipDurationMs);
+          }
           if (fadeOutMs > 0 && typeof snd.fadeOutAudio === "function") snd.fadeOutAudio(fadeOutMs);
           hasSections = true;
         }

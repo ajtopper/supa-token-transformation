@@ -180,6 +180,8 @@ test("Transition SFX enforces max duration cap (without looping past source dura
   stage.choreography.audio.sfxFile = "sfx/long_roar.ogg";
   stage.choreography.audio.sfxVolume = 0.8;
   stage.choreography.audio.sfxMaxDurationEnabled = true;
+  stage.choreography.audio.sfxStartMs = 0;
+  stage.choreography.audio.sfxEndMs = 2500;
   stage.choreography.audio.sfxMaxDurationMs = 2500;
   stage.choreography.audio.sfxSourceDurationMs = 6000;
   stage.choreography.audio.sfxFadeOut = true;
@@ -190,38 +192,60 @@ test("Transition SFX enforces max duration cap (without looping past source dura
 
   const trimmedSection = env.sequencerCalls.flat().find((s) => s.kind === "sound" && !s.persist);
   assert.ok(trimmedSection);
-  assert.equal(trimmedSection.duration, 2500);
+  assert.deepEqual(trimmedSection.timeRange, [0, 2500]);
   assert.equal(trimmedSection.fadeOut?.duration, 800);
 
-  // When max duration exceeds source duration, cap to source duration so Sequencer never loops the sound
+  // When In/Out markers define a mid-track slice, Sequencer receives exact timeRange [startMs, endMs]
   env.sequencerCalls.length = 0;
-  stage.choreography.audio.sfxMaxDurationMs = 9000;
+  stage.choreography.audio.sfxStartMs = 1500;
+  stage.choreography.audio.sfxEndMs = 4000;
+  stage.choreography.audio.sfxMaxDurationMs = 2500;
+  await adapter.playPreSwap({ tokenDoc, stage });
+  const slicedSection = env.sequencerCalls.flat().find((s) => s.kind === "sound" && !s.persist);
+  assert.deepEqual(slicedSection.timeRange, [1500, 4000]);
+  assert.equal(slicedSection.fadeOut?.duration, 800);
+
+  // When Out marker exceeds source duration, cap to source duration so Sequencer never loops the sound
+  env.sequencerCalls.length = 0;
+  stage.choreography.audio.sfxStartMs = 1000;
+  stage.choreography.audio.sfxEndMs = 9000;
+  stage.choreography.audio.sfxMaxDurationMs = 8000;
   await adapter.playPreSwap({ tokenDoc, stage });
   const cappedSection = env.sequencerCalls.flat().find((s) => s.kind === "sound" && !s.persist);
-  assert.equal(cappedSection.duration, 6000);
+  assert.deepEqual(cappedSection.timeRange, [1000, 6000]);
 
-  // Fallback mode stops Sound at trimmed duration and triggers fade inside the trimmed window
+  // Fallback mode seeks to In offset via game.audio.play, triggers fade inside slice, and stops at Out
   globalThis.game.modules.set("sequencer", { id: "sequencer", active: false });
   const events = [];
-  globalThis.foundry.audio.AudioHelper.play = async () => ({
-    duration: 5.0,
-    playing: true,
-    fade: (vol, opts) => events.push({ kind: "fade", vol, opts }),
-    stop: () => events.push({ kind: "stop" })
-  });
+  let capturedPlayOpts = null;
+  globalThis.game.audio = {
+    interface: { id: "interface-ctx" },
+    play: async (_src, opts) => {
+      capturedPlayOpts = opts;
+      return {
+        duration: 5.0,
+        playing: true,
+        fade: (vol, fOpts) => events.push({ kind: "fade", vol, opts: fOpts }),
+        stop: () => events.push({ kind: "stop" })
+      };
+    }
+  };
 
   stage.choreography.audio.sfxSourceDurationMs = 5000;
+  stage.choreography.audio.sfxStartMs = 1200;
+  stage.choreography.audio.sfxEndMs = 1250;
   stage.choreography.audio.sfxMaxDurationMs = 50;
   stage.choreography.audio.sfxFadeOut = true;
   stage.choreography.audio.sfxFadeOutMs = 25;
   await adapter.playPreSwap({ tokenDoc, stage });
   await new Promise((resolve) => setTimeout(resolve, 90));
 
+  assert.equal(capturedPlayOpts?.offset, 1.2);
   const fadeEvt = events.find((e) => e.kind === "fade");
   const stopEvt = events.find((e) => e.kind === "stop");
-  assert.ok(fadeEvt, "Expected fade to fire within trimmed duration");
+  assert.ok(fadeEvt, "Expected fade to fire within trimmed In..Out slice");
   assert.equal(fadeEvt.opts.duration, 25);
-  assert.ok(stopEvt, "Expected sound.stop() to enforce trimmed max duration in fallback mode");
+  assert.ok(stopEvt, "Expected sound.stop() to enforce Out marker in fallback mode");
 });
 
 test("probeAudioDurationMs reads HTML5 audio metadata and formatDurationMs formats readouts", async () => {

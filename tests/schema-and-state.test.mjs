@@ -162,5 +162,28 @@ test("schema normalizes SFX max duration limit and source duration metadata clea
 
   assert.equal(normalized.stages[0].choreography.audio.sfxMaxDurationEnabled, true);
   assert.equal(normalized.stages[0].choreography.audio.sfxMaxDurationMs, 3500);
+  assert.equal(normalized.stages[0].choreography.audio.sfxStartMs, 0);
+  assert.equal(normalized.stages[0].choreography.audio.sfxEndMs, 3500);
   assert.equal(normalized.stages[0].choreography.audio.sfxSourceDurationMs, 8451);
+
+  const ranged = validateAndNormalizeProfile({
+    name: "In Out Range",
+    stages: [
+      {
+        label: "Stage 1",
+        choreography: {
+          audio: {
+            sfxFile: "sfx/epic_roar.ogg",
+            sfxMaxDurationEnabled: true,
+            sfxStartMs: "1200",
+            sfxEndMs: "4000",
+            sfxSourceDurationMs: 6000
+          }
+        }
+      }
+    ]
+  });
+  assert.equal(ranged.stages[0].choreography.audio.sfxStartMs, 1200);
+  assert.equal(ranged.stages[0].choreography.audio.sfxEndMs, 4000);
+  assert.equal(ranged.stages[0].choreography.audio.sfxMaxDurationMs, 2800);
 });

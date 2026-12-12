@@ -223,24 +223,39 @@ test("TransformationManagerApp exposes direct deleteProfile button and deletes a
   assert.equal(app._draftProfile, null);
 });
 
-test("TransformationManagerApp prepares loaded SFX duration readout and max-duration slider context", async () => {
+test("TransformationManagerApp prepares loaded SFX duration readout and In/Out timeline percentages", async () => {
   const env = setupFoundryMock();
   const actor = new MockActor({ id: "boss-dur", name: "Chronos", type: "npc" });
   const profile = createDefaultProfile({ name: "Form 1" });
   profile.stages[0].choreography.audio.sfxFile = "sfx/powerup.ogg";
-  profile.stages[0].choreography.audio.sfxSourceDurationMs = 4250;
+  profile.stages[0].choreography.audio.sfxSourceDurationMs = 4000;
   profile.stages[0].choreography.audio.sfxMaxDurationEnabled = true;
-  profile.stages[0].choreography.audio.sfxMaxDurationMs = 2100;
+  profile.stages[0].choreography.audio.sfxStartMs = 1000;
+  profile.stages[0].choreography.audio.sfxEndMs = 3000;
+  profile.stages[0].choreography.audio.sfxFadeOut = true;
+  profile.stages[0].choreography.audio.sfxFadeOutMs = 500;
   await saveActorProfiles(actor, [profile]);
   env.actors.push(actor);
+
+  const stageHtml = fs.readFileSync(path.join(ROOT, "templates", "manager-stage-editor.hbs"), "utf8");
+  assert.ok(stageHtml.includes("data-sfx-timeline"), "Template must render interactive SFX timeline");
+  assert.ok(stageHtml.includes('data-sfx-handle="in"'), "Template must render draggable In handle");
+  assert.ok(stageHtml.includes('data-sfx-handle="out"'), "Template must render draggable Out handle");
 
   const app = TransformationManagerApp.openForActor(actor);
   const ctx = await app._prepareContext();
 
-  assert.equal(ctx.sfxDurationSliderMax, 4250);
-  assert.equal(ctx.sfxSourceDurationLabel.includes("4.25s"), true);
-  assert.equal(ctx.sfxSourceDurationLabel.includes("4250"), true);
-  assert.equal(ctx.sfxMaxDurationLabel.includes("2.10s"), true);
+  assert.equal(ctx.sfxTimelineTotalMs, 4000);
+  assert.equal(ctx.sfxInPct, 25);
+  assert.equal(ctx.sfxOutPct, 75);
+  assert.equal(ctx.sfxRangeWidthPct, 50);
+  assert.equal(ctx.sfxFadeWidthPct, 12.5);
+  assert.equal(ctx.sfxSourceDurationLabel.includes("4.00s"), true);
+  assert.equal(ctx.sfxClipDurationLabel.includes("2.00s"), true);
+
+  TransformationManagerApp.DEFAULT_OPTIONS.actions.resetSfxRange.call(app);
+  assert.equal(app._draftProfile.stages[0].choreography.audio.sfxStartMs, 0);
+  assert.equal(app._draftProfile.stages[0].choreography.audio.sfxEndMs, 4000);
 });
 
 test("TransformationManagerApp supports independent Play/Stop preview for sfx, ambient, burst, and aura", async () => {

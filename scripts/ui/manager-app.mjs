@@ -23,13 +23,16 @@ import {
 import { getActorProfiles, getRuntimeState, saveActorProfiles } from "../core/state-store.mjs";
 import { inspectActorAttributeKeys, getSystemPresets } from "../core/schema-inspector.mjs";
 import {
+  computeSfxTimelineMetrics,
   createChoreographyAdapter,
   formatDurationMs,
   getEffectiveAudioVolume,
   isAnimatedImageCaveatPath,
   isVideoMediaPath,
+  playLocalFoundrySound,
   probeAudioDurationMs,
   resolvePreviewMediaPath,
+  resolveSfxPlaybackRange,
   scheduleSoundPlaybackEnvelope
 } from "../core/choreography.mjs";
 import { activateStage, nextStage, previousStage, revertToBase } from "../core/transformer.mjs";
@@ -129,6 +132,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       applyPresetKey: TransformationManagerApp.#onApplyPresetKey,
       browseFile: TransformationManagerApp.#onBrowseFile,
       previewMedia: TransformationManagerApp.#onPreviewMedia,
+      resetSfxRange: TransformationManagerApp.#onResetSfxRange,
       openTokenizer: TransformationManagerApp.#onOpenTokenizer,
       discardChanges: TransformationManagerApp.#onDiscardChanges
     }
@@ -368,17 +372,22 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       sfxVolumePct: `${Math.round((Number(editingStage?.choreography?.audio?.sfxVolume ?? 0.8) || 0) * 100)}%`,
       ambientVolumePct: `${Math.round((Number(editingStage?.choreography?.audio?.ambientVolume ?? 0.5) || 0) * 100)}%`,
       ...(() => {
-        const sfxSourceMs = Number(editingStage?.choreography?.audio?.sfxSourceDurationMs) || 0;
-        const sfxMaxMs = Number(editingStage?.choreography?.audio?.sfxMaxDurationMs) || 2000;
-        const sliderMax = sfxSourceMs > 0 ? sfxSourceMs : Math.max(10000, sfxMaxMs);
-        const effectiveMax = sfxSourceMs > 0 ? Math.min(sfxMaxMs, sfxSourceMs) : sfxMaxMs;
+        const audio = editingStage?.choreography?.audio ?? {};
+        const metrics = computeSfxTimelineMetrics(audio);
         return {
-          sfxDurationSliderMax: sliderMax,
-          sfxMaxDurationSliderValue: Math.min(sliderMax, Math.max(50, effectiveMax)),
-          sfxMaxDurationLabel: formatDurationMs(effectiveMax),
-          sfxSourceDurationLabel: sfxSourceMs > 0
-            ? format("SUPA_TRANSFORM.Choreography.SfxLoadedDuration", { duration: formatDurationMs(sfxSourceMs) })
-            : (editingStage?.choreography?.audio?.sfxFile
+          sfxTimelineTotalMs: metrics.timelineTotalMs,
+          sfxInPct: metrics.inPct,
+          sfxOutPct: metrics.outPct,
+          sfxRangeWidthPct: metrics.rangeWidthPct,
+          sfxFadeWidthPct: metrics.fadeWidthPct,
+          sfxFadeStartPct: metrics.fadeStartPct,
+          sfxInLabel: formatDurationMs(metrics.startMs) || "0.00s (0 ms)",
+          sfxOutLabel: formatDurationMs(metrics.endMs),
+          sfxClipDurationLabel: formatDurationMs(metrics.clipDurationMs),
+          sfxTimelineTotalLabel: formatDurationMs(metrics.timelineTotalMs),
+          sfxSourceDurationLabel: metrics.sourceMs > 0
+            ? format("SUPA_TRANSFORM.Choreography.SfxLoadedDuration", { duration: formatDurationMs(metrics.sourceMs) })
+            : (audio.sfxFile
                 ? localize("SUPA_TRANSFORM.Choreography.SfxDurationUnknown")
                 : "")
         };
@@ -482,12 +491,13 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       if (footer) footer.dataset.dirty = "true";
     };
 
-    const syncSfxDurationUi = (nextSourceMs, nextMaxMs) => {
+    const syncSfxDurationUi = (nextSourceMs, nextStartMs, nextEndMs) => {
       const sourceInput = root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]');
       const readoutEl = root.querySelector("[data-sfx-source-duration]");
-      const sliderEl = root.querySelector("[data-sfx-duration-slider]");
-      const maxInputEl = root.querySelector('[name="stage.choreography.audio.sfxMaxDurationMs"]');
-      const maxReadoutEl = root.querySelector("[data-sfx-max-readout]");
+      const startInputEl = root.querySelector('[name="stage.choreography.audio.sfxStartMs"]');
+      const endInputEl = root.querySelector('[name="stage.choreography.audio.sfxEndMs"]');
+      const fadeCbEl = root.querySelector('[name="stage.choreography.audio.sfxFadeOut"]');
+      const fadeMsEl = root.querySelector('[name="stage.choreography.audio.sfxFadeOutMs"]');
 
       if (sourceInput) sourceInput.value = nextSourceMs > 0 ? String(nextSourceMs) : "";
       if (readoutEl) {
@@ -506,17 +516,56 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
         }
       }
 
-      const currentMax = Number(nextMaxMs ?? maxInputEl?.value) || 2000;
-      const effectiveMax = nextSourceMs > 0 ? Math.min(currentMax, nextSourceMs) : currentMax;
-      const sliderCeiling = nextSourceMs > 0 ? nextSourceMs : Math.max(10000, currentMax);
-      if (sliderEl) {
-        sliderEl.max = String(sliderCeiling);
-        sliderEl.value = String(Math.min(sliderCeiling, Math.max(50, effectiveMax)));
-        sliderEl.setAttribute("aria-valuetext", formatDurationMs(effectiveMax));
+      const m = computeSfxTimelineMetrics({
+        sfxSourceDurationMs: nextSourceMs,
+        sfxStartMs: nextStartMs ?? startInputEl?.value,
+        sfxEndMs: nextEndMs ?? endInputEl?.value,
+        sfxFadeOut: Boolean(fadeCbEl?.checked),
+        sfxFadeOutMs: fadeMsEl?.value
+      });
+
+      if (startInputEl) {
+        startInputEl.max = String(Math.max(0, m.endMs - 50));
+        if (nextStartMs !== undefined) startInputEl.value = String(m.startMs);
       }
-      if (maxReadoutEl) {
-        maxReadoutEl.textContent = formatDurationMs(effectiveMax);
+      if (endInputEl) {
+        endInputEl.max = String(m.timelineTotalMs);
+        if (nextEndMs !== undefined) endInputEl.value = String(m.endMs);
       }
+
+      const rangeFill = root.querySelector("[data-sfx-range-fill]");
+      if (rangeFill) {
+        rangeFill.style.left = `${m.inPct}%`;
+        rangeFill.style.width = `${m.rangeWidthPct}%`;
+      }
+      const fadeFill = root.querySelector("[data-sfx-fade-fill]");
+      if (fadeFill) {
+        fadeFill.classList.toggle("hidden", m.fadeWidthPct <= 0);
+        fadeFill.style.left = `${m.fadeStartPct}%`;
+        fadeFill.style.width = `${m.fadeWidthPct}%`;
+      }
+      const inHandle = root.querySelector('[data-sfx-handle="in"]');
+      if (inHandle) {
+        inHandle.style.left = `${m.inPct}%`;
+        inHandle.setAttribute("aria-valuemax", String(Math.max(0, m.endMs - 50)));
+        inHandle.setAttribute("aria-valuenow", String(m.startMs));
+        inHandle.setAttribute("aria-valuetext", formatDurationMs(m.startMs) || "0.00s (0 ms)");
+      }
+      const outHandle = root.querySelector('[data-sfx-handle="out"]');
+      if (outHandle) {
+        outHandle.style.left = `${m.outPct}%`;
+        outHandle.setAttribute("aria-valuemin", String(m.startMs + 50));
+        outHandle.setAttribute("aria-valuemax", String(m.timelineTotalMs));
+        outHandle.setAttribute("aria-valuenow", String(m.endMs));
+        outHandle.setAttribute("aria-valuetext", formatDurationMs(m.endMs));
+      }
+
+      const inReadout = root.querySelector("[data-sfx-in-readout]");
+      if (inReadout) inReadout.textContent = formatDurationMs(m.startMs) || "0.00s (0 ms)";
+      const outReadout = root.querySelector("[data-sfx-out-readout]");
+      if (outReadout) outReadout.textContent = formatDurationMs(m.endMs);
+      const clipReadout = root.querySelector("[data-sfx-clip-readout]");
+      if (clipReadout) clipReadout.textContent = `${formatDurationMs(m.clipDurationMs)} / ${formatDurationMs(m.timelineTotalMs)}`;
     };
 
     const refreshSfxProbe = async (fileSrc, { markDirty = false } = {}) => {
@@ -540,29 +589,124 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       if (st?.choreography?.audio) {
         st.choreography.audio.sfxSourceDurationMs = probedMs;
       }
-      const currentMaxInput = root.querySelector('[name="stage.choreography.audio.sfxMaxDurationMs"]');
-      if (probedMs && currentMaxInput && Number(currentMaxInput.value) > probedMs) {
-        currentMaxInput.value = String(probedMs);
-        if (st?.choreography?.audio) st.choreography.audio.sfxMaxDurationMs = probedMs;
+      const startInputEl = root.querySelector('[name="stage.choreography.audio.sfxStartMs"]');
+      const endInputEl = root.querySelector('[name="stage.choreography.audio.sfxEndMs"]');
+      const limitEnabled = Boolean(root.querySelector('[name="stage.choreography.audio.sfxMaxDurationEnabled"]')?.checked);
+      let nextStart = Number(startInputEl?.value) || 0;
+      let nextEnd = Number(endInputEl?.value) || 2000;
+      if (probedMs && (!limitEnabled || markDirty || nextEnd > probedMs)) {
+        if (!limitEnabled || markDirty) {
+          nextStart = 0;
+          nextEnd = probedMs;
+        } else {
+          nextEnd = Math.min(nextEnd, probedMs);
+          nextStart = Math.min(nextStart, Math.max(0, nextEnd - 50));
+        }
+        if (startInputEl) startInputEl.value = String(nextStart);
+        if (endInputEl) endInputEl.value = String(nextEnd);
+        if (st?.choreography?.audio) {
+          st.choreography.audio.sfxStartMs = nextStart;
+          st.choreography.audio.sfxEndMs = nextEnd;
+          st.choreography.audio.sfxMaxDurationMs = Math.max(1, nextEnd - nextStart);
+        }
         if (markDirty) markDirtyUi();
       }
-      syncSfxDurationUi(probedMs ?? 0, currentMaxInput?.value);
+      syncSfxDurationUi(probedMs ?? 0, nextStart, nextEnd);
     };
 
-    const sfxDurationSlider = root.querySelector("[data-sfx-duration-slider]");
-    if (sfxDurationSlider) {
-      sfxDurationSlider.addEventListener("input", () => {
-        markDirtyUi();
-        const maxInputEl = root.querySelector('[name="stage.choreography.audio.sfxMaxDurationMs"]');
-        if (maxInputEl) maxInputEl.value = sfxDurationSlider.value;
+    const timelineEl = root.querySelector("[data-sfx-timeline]");
+    if (timelineEl) {
+      const minGapMs = 50;
+      const getTimelineTotal = () => {
         const sourceMs = Number(root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value) || 0;
-        syncSfxDurationUi(sourceMs, sfxDurationSlider.value);
-      });
-      sfxDurationSlider.addEventListener("change", () => {
+        const endMs = Number(root.querySelector('[name="stage.choreography.audio.sfxEndMs"]')?.value) || 2000;
+        return sourceMs > 0 ? sourceMs : Math.max(10000, endMs);
+      };
+      const applyHandlePosition = (which, targetMs) => {
+        const totalMs = getTimelineTotal();
+        const startInputEl = root.querySelector('[name="stage.choreography.audio.sfxStartMs"]');
+        const endInputEl = root.querySelector('[name="stage.choreography.audio.sfxEndMs"]');
+        let curStart = Number(startInputEl?.value) || 0;
+        let curEnd = Number(endInputEl?.value) || totalMs;
+        if (which === "in") {
+          curStart = Math.min(Math.max(0, targetMs), Math.max(0, curEnd - minGapMs));
+        } else {
+          curEnd = Math.max(Math.min(totalMs, targetMs), Math.min(totalMs, curStart + minGapMs));
+        }
         markDirtyUi();
-        const maxInputEl = root.querySelector('[name="stage.choreography.audio.sfxMaxDurationMs"]');
-        if (maxInputEl) maxInputEl.value = sfxDurationSlider.value;
-        this._captureFormIntoDraft();
+        const sourceMs = Number(root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value) || 0;
+        syncSfxDurationUi(sourceMs, curStart, curEnd);
+      };
+
+      const startDrag = (which, pointerEvent) => {
+        pointerEvent.preventDefault();
+        const rect = timelineEl.getBoundingClientRect();
+        if (!rect.width) return;
+        const win = globalThis.window ?? root.ownerDocument?.defaultView;
+        const updateFromClientX = (clientX, snap = true) => {
+          const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+          const totalMs = getTimelineTotal();
+          let ms = ratio * totalMs;
+          if (snap) ms = Math.round(ms / 25) * 25;
+          applyHandlePosition(which, Math.round(ms));
+        };
+        updateFromClientX(pointerEvent.clientX, !pointerEvent.shiftKey);
+        const onMove = (ev) => updateFromClientX(ev.clientX, !ev.shiftKey);
+        const onEnd = () => {
+          win?.removeEventListener?.("pointermove", onMove);
+          win?.removeEventListener?.("pointerup", onEnd);
+          win?.removeEventListener?.("pointercancel", onEnd);
+          this._stopMediaPreview("sfx");
+          this._captureFormIntoDraft();
+        };
+        win?.addEventListener?.("pointermove", onMove);
+        win?.addEventListener?.("pointerup", onEnd);
+        win?.addEventListener?.("pointercancel", onEnd);
+      };
+
+      timelineEl.addEventListener("pointerdown", (ev) => {
+        const handle = ev.target.closest?.("[data-sfx-handle]");
+        if (handle) {
+          startDrag(handle.dataset.sfxHandle, ev);
+          return;
+        }
+        const rect = timelineEl.getBoundingClientRect();
+        if (!rect.width) return;
+        const ratio = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
+        const totalMs = getTimelineTotal();
+        const clickMs = ratio * totalMs;
+        const curStart = Number(root.querySelector('[name="stage.choreography.audio.sfxStartMs"]')?.value) || 0;
+        const curEnd = Number(root.querySelector('[name="stage.choreography.audio.sfxEndMs"]')?.value) || totalMs;
+        const nearest = Math.abs(clickMs - curStart) <= Math.abs(clickMs - curEnd) ? "in" : "out";
+        startDrag(nearest, ev);
+      });
+
+      timelineEl.querySelectorAll("[data-sfx-handle]").forEach((handle) => {
+        handle.addEventListener("keydown", (ev) => {
+          const step = ev.shiftKey ? 250 : 50;
+          const which = handle.dataset.sfxHandle;
+          const totalMs = getTimelineTotal();
+          const curStart = Number(root.querySelector('[name="stage.choreography.audio.sfxStartMs"]')?.value) || 0;
+          const curEnd = Number(root.querySelector('[name="stage.choreography.audio.sfxEndMs"]')?.value) || totalMs;
+          const curVal = which === "in" ? curStart : curEnd;
+          if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") {
+            ev.preventDefault();
+            applyHandlePosition(which, curVal - step);
+            this._captureFormIntoDraft();
+          } else if (ev.key === "ArrowRight" || ev.key === "ArrowUp") {
+            ev.preventDefault();
+            applyHandlePosition(which, curVal + step);
+            this._captureFormIntoDraft();
+          } else if (ev.key === "Home") {
+            ev.preventDefault();
+            applyHandlePosition(which, which === "in" ? 0 : curStart + minGapMs);
+            this._captureFormIntoDraft();
+          } else if (ev.key === "End") {
+            ev.preventDefault();
+            applyHandlePosition(which, which === "in" ? Math.max(0, curEnd - minGapMs) : totalMs);
+            this._captureFormIntoDraft();
+          }
+        });
       });
     }
 
@@ -586,14 +730,22 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
           const readout = root.querySelector(`[data-volume-readout="${el.name}"]`);
           if (readout) readout.textContent = pct;
         }
-        if (el.name === "stage.choreography.audio.sfxMaxDurationMs") {
+        if (
+          el.name === "stage.choreography.audio.sfxStartMs"
+          || el.name === "stage.choreography.audio.sfxEndMs"
+          || el.name === "stage.choreography.audio.sfxFadeOutMs"
+        ) {
           const sourceMs = Number(root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value) || 0;
-          syncSfxDurationUi(sourceMs, el.value);
+          syncSfxDurationUi(sourceMs);
         }
       });
 
       el.addEventListener("change", () => {
         markDirtyUi();
+        if (el.name === "stage.choreography.audio.sfxFadeOut") {
+          const sourceMs = Number(root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value) || 0;
+          syncSfxDurationUi(sourceMs);
+        }
         if (el.name === "stage.choreography.audio.sfxFile") {
           this._stopMediaPreview("sfx");
           const sourceInput = root.querySelector('[name="stage.choreography.audio.sfxSourceDurationMs"]');
@@ -1282,42 +1434,99 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     const resolvedSrc = resolvePreviewMediaPath(rawSrc);
 
     if (kind === "sfx" || kind === "ambient") {
-      const AudioHelperClass = globalThis.foundry?.audio?.AudioHelper ?? globalThis.AudioHelper;
-      if (typeof AudioHelperClass?.play !== "function") return;
-
       const rawVol = kind === "sfx"
         ? (root?.querySelector?.('[name="stage.choreography.audio.sfxVolume"]')?.value ?? ch.audio?.sfxVolume ?? 0.8)
         : (root?.querySelector?.('[name="stage.choreography.audio.ambientVolume"]')?.value ?? ch.audio?.ambientVolume ?? 0.5);
       const effectiveVolume = getEffectiveAudioVolume(rawVol);
       if (effectiveVolume <= 0) return;
 
-      const loop = kind === "ambient";
-      const sound = await AudioHelperClass.play(
-        { src: resolvedSrc, volume: effectiveVolume, loop, channel: "interface" },
-        false
-      );
-      if (!sound) return;
+      let startMs = 0;
+      let maxDurationMs = 0;
+      let fadeOut = false;
+      let fadeOutMs = 0;
+      let timelineMetrics = null;
 
-      let cancelEnvelope = null;
       if (kind === "sfx") {
         const limitCb = root?.querySelector?.('[name="stage.choreography.audio.sfxMaxDurationEnabled"]');
         const limitEnabled = limitCb ? Boolean(limitCb.checked) : Boolean(ch.audio?.sfxMaxDurationEnabled);
-        const maxDurationMs = limitEnabled
-          ? Math.max(0, Number(root?.querySelector?.('[name="stage.choreography.audio.sfxMaxDurationMs"]')?.value ?? ch.audio?.sfxMaxDurationMs) || 0)
-          : 0;
+        const sourceMs = Number(root?.querySelector?.('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value ?? ch.audio?.sfxSourceDurationMs) || 0;
+        const startInputVal = root?.querySelector?.('[name="stage.choreography.audio.sfxStartMs"]')?.value ?? ch.audio?.sfxStartMs;
+        const endInputVal = root?.querySelector?.('[name="stage.choreography.audio.sfxEndMs"]')?.value ?? ch.audio?.sfxEndMs;
+        const range = resolveSfxPlaybackRange(
+          {
+            sfxMaxDurationEnabled: limitEnabled,
+            sfxStartMs: startInputVal,
+            sfxEndMs: endInputVal,
+            sfxMaxDurationMs: ch.audio?.sfxMaxDurationMs,
+            sfxSourceDurationMs: sourceMs
+          },
+          sourceMs
+        );
+        startMs = range.startMs;
+        maxDurationMs = range.clipDurationMs;
+
         const fadeCb = root?.querySelector?.('[name="stage.choreography.audio.sfxFadeOut"]');
-        const fadeOut = fadeCb ? Boolean(fadeCb.checked) : Boolean(ch.audio?.sfxFadeOut);
-        const fadeOutMs = fadeOut
+        fadeOut = fadeCb ? Boolean(fadeCb.checked) : Boolean(ch.audio?.sfxFadeOut);
+        fadeOutMs = fadeOut
           ? Math.max(0, Number(root?.querySelector?.('[name="stage.choreography.audio.sfxFadeOutMs"]')?.value ?? ch.audio?.sfxFadeOutMs) || 0)
           : 0;
+        timelineMetrics = computeSfxTimelineMetrics({
+          sfxSourceDurationMs: sourceMs,
+          sfxStartMs: startInputVal,
+          sfxEndMs: endInputVal,
+          sfxFadeOut: fadeOut,
+          sfxFadeOutMs: fadeOutMs
+        });
+      }
 
+      const sound = await playLocalFoundrySound({
+        src: resolvedSrc,
+        volume: effectiveVolume,
+        loop: kind === "ambient",
+        startMs
+      });
+      if (!sound) return;
+
+      let cancelEnvelope = null;
+      let rafId = null;
+      const playheadEl = kind === "sfx" ? root?.querySelector?.("[data-sfx-playhead]") : null;
+      const stopPlayhead = () => {
+        if (rafId !== null && typeof globalThis.cancelAnimationFrame === "function") {
+          globalThis.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        if (playheadEl) playheadEl.classList.add("hidden");
+      };
+
+      if (kind === "sfx") {
         cancelEnvelope = scheduleSoundPlaybackEnvelope(sound, {
           volume: effectiveVolume,
+          startMs,
           maxDurationMs,
           fadeOut,
           fadeOutMs,
           onEnded: () => this._stopMediaPreview(kind)
         });
+
+        const trackMs = Number.isFinite(sound.duration) && sound.duration > 0 ? sound.duration * 1000 : 0;
+        const animTotalMs = timelineMetrics?.timelineTotalMs || trackMs;
+        const spanMs = maxDurationMs > 0
+          ? maxDurationMs
+          : Math.max(0, (trackMs || animTotalMs) - startMs);
+        if (playheadEl && animTotalMs > 0 && spanMs > 0 && typeof globalThis.requestAnimationFrame === "function") {
+          const startedAt = globalThis.performance?.now?.() ?? Date.now();
+          playheadEl.style.left = `${Math.min(100, (startMs / animTotalMs) * 100)}%`;
+          playheadEl.classList.remove("hidden");
+          const tick = () => {
+            if (!this._mediaPreviews?.has(kind)) return;
+            const now = globalThis.performance?.now?.() ?? Date.now();
+            const elapsed = Math.min(spanMs, Math.max(0, now - startedAt));
+            const pct = Math.min(100, ((startMs + elapsed) / animTotalMs) * 100);
+            playheadEl.style.left = `${pct.toFixed(3)}%`;
+            if (elapsed < spanMs) rafId = globalThis.requestAnimationFrame(tick);
+          };
+          rafId = globalThis.requestAnimationFrame(tick);
+        }
       }
 
       const onSoundEnd = () => this._stopMediaPreview(kind);
@@ -1326,6 +1535,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
 
       this._mediaPreviews.set(kind, {
         stop: () => {
+          stopPlayhead();
           cancelEnvelope?.();
           sound.removeEventListener?.("end", onSoundEnd);
           sound.removeEventListener?.("stop", onSoundEnd);
@@ -1379,6 +1589,23 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
       }
     });
     this._setPreviewButtonState(kind, true);
+  }
+
+  static #onResetSfxRange() {
+    const st = this._draftProfile?.stages?.find((s) => s.index === this._editingStageIndex);
+    const root = this.element;
+    const sourceMs = Number(
+      root?.querySelector?.('[name="stage.choreography.audio.sfxSourceDurationMs"]')?.value
+      ?? st?.choreography?.audio?.sfxSourceDurationMs
+    ) || 2000;
+    if (st?.choreography?.audio) {
+      st.choreography.audio.sfxStartMs = 0;
+      st.choreography.audio.sfxEndMs = sourceMs;
+      st.choreography.audio.sfxMaxDurationMs = sourceMs;
+    }
+    this._stopMediaPreview("sfx");
+    this._isDirty = true;
+    this.render();
   }
 
   static async #onOpenTokenizer(_ev, target) {

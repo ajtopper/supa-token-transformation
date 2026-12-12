@@ -376,6 +376,56 @@
 }
 
 /* Compact Token HUD quick-transform popover */
+.supa-token-transformation .supa-sfx-timeline {
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc(10% - 1px),
+    color-mix(in oklab, var(--color-base-content) 14%, transparent) calc(10% - 1px),
+    color-mix(in oklab, var(--color-base-content) 14%, transparent) 10%
+  );
+}
+
+.supa-token-transformation .supa-sfx-fade-zone {
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in oklab, var(--color-base-100) 78%, transparent)
+  );
+}
+
+.supa-token-transformation .supa-sfx-handle {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  transform: translateX(-50%);
+  min-width: 1.5rem;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  border: 1.5px solid var(--color-base-100);
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  font-size: 0.5625rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ew-resize;
+  z-index: 20;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.supa-token-transformation .supa-sfx-handle-out {
+  background: var(--color-secondary);
+  color: var(--color-secondary-content);
+}
+
+.supa-token-transformation .supa-sfx-handle:focus-visible {
+  outline: 2px solid var(--color-base-content);
+  outline-offset: 1px;
+}
 .supa-token-hud-wrapper {
   position: relative;
 }

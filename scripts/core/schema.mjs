@@ -143,6 +143,8 @@ export function createDefaultStage(index = 1, overrides = {}) {
         sfxFadeOut: false,
         sfxFadeOutMs: 1000,
         sfxMaxDurationEnabled: false,
+        sfxStartMs: 0,
+        sfxEndMs: 2000,
         sfxMaxDurationMs: 2000,
         sfxSourceDurationMs: null,
         ambientFile: null,
@@ -267,27 +269,39 @@ export function normalizeStage(rawStage, index) {
         aboveLighting: s.choreography?.aura?.aboveLighting !== false,
         scale: toNullableNumber(s.choreography?.aura?.scale) ?? 1.5
       },
-      audio: {
-        sfxFile: toNullableString(s.choreography?.audio?.sfxFile),
-        sfxVolume: Math.min(1, Math.max(0, toNullableNumber(s.choreography?.audio?.sfxVolume) ?? 0.8)),
-        sfxDelayMs: Math.max(0, Number(s.choreography?.audio?.sfxDelayMs) || 0),
-        sfxFadeOut: Boolean(s.choreography?.audio?.sfxFadeOut),
-        sfxFadeOutMs: (() => {
-          const ms = toNullableNumber(s.choreography?.audio?.sfxFadeOutMs);
-          return ms === null ? 1000 : Math.max(0, Math.round(ms));
-        })(),
-        sfxMaxDurationEnabled: Boolean(s.choreography?.audio?.sfxMaxDurationEnabled),
-        sfxMaxDurationMs: (() => {
-          const ms = toNullableNumber(s.choreography?.audio?.sfxMaxDurationMs);
-          return ms === null ? 2000 : Math.max(1, Math.round(ms));
-        })(),
-        sfxSourceDurationMs: (() => {
-          const ms = toNullableNumber(s.choreography?.audio?.sfxSourceDurationMs);
-          return ms !== null && ms > 0 ? Math.round(ms) : null;
-        })(),
-        ambientFile: toNullableString(s.choreography?.audio?.ambientFile),
-        ambientVolume: Math.min(1, Math.max(0, toNullableNumber(s.choreography?.audio?.ambientVolume) ?? 0.5))
-      },
+      audio: (() => {
+        const rawFadeOutMs = toNullableNumber(s.choreography?.audio?.sfxFadeOutMs);
+        const rawStartMs = toNullableNumber(s.choreography?.audio?.sfxStartMs);
+        const rawEndMs = toNullableNumber(s.choreography?.audio?.sfxEndMs);
+        const rawMaxDurationMs = toNullableNumber(s.choreography?.audio?.sfxMaxDurationMs);
+        const rawSourceDurationMs = toNullableNumber(s.choreography?.audio?.sfxSourceDurationMs);
+        const sfxSourceDurationMs = rawSourceDurationMs !== null && rawSourceDurationMs > 0
+          ? Math.round(rawSourceDurationMs)
+          : null;
+        const sfxStartMs = rawStartMs === null ? 0 : Math.max(0, Math.round(rawStartMs));
+        let sfxEndMs;
+        if (rawEndMs !== null) {
+          sfxEndMs = Math.max(sfxStartMs + 1, Math.round(rawEndMs));
+        } else if (rawMaxDurationMs !== null) {
+          sfxEndMs = sfxStartMs + Math.max(1, Math.round(rawMaxDurationMs));
+        } else {
+          sfxEndMs = sfxSourceDurationMs ? Math.max(sfxStartMs + 1, sfxSourceDurationMs) : sfxStartMs + 2000;
+        }
+        return {
+          sfxFile: toNullableString(s.choreography?.audio?.sfxFile),
+          sfxVolume: Math.min(1, Math.max(0, toNullableNumber(s.choreography?.audio?.sfxVolume) ?? 0.8)),
+          sfxDelayMs: Math.max(0, Number(s.choreography?.audio?.sfxDelayMs) || 0),
+          sfxFadeOut: Boolean(s.choreography?.audio?.sfxFadeOut),
+          sfxFadeOutMs: rawFadeOutMs === null ? 1000 : Math.max(0, Math.round(rawFadeOutMs)),
+          sfxMaxDurationEnabled: Boolean(s.choreography?.audio?.sfxMaxDurationEnabled),
+          sfxStartMs,
+          sfxEndMs,
+          sfxMaxDurationMs: Math.max(1, sfxEndMs - sfxStartMs),
+          sfxSourceDurationMs,
+          ambientFile: toNullableString(s.choreography?.audio?.ambientFile),
+          ambientVolume: Math.min(1, Math.max(0, toNullableNumber(s.choreography?.audio?.ambientVolume) ?? 0.5))
+        };
+      })(),
       camera: {
         enabled: Boolean(s.choreography?.camera?.enabled),
         durationMs: Math.max(100, Number(s.choreography?.camera?.durationMs) || base.choreography.camera.durationMs),
