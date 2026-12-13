@@ -23,7 +23,7 @@ export class PatreonWelcomeBadge extends HandlebarsApplicationMixin(ApplicationV
     classes: [MODULE_ID, "standard-form", "themed"],
     window: {
       title: "SUPA_TRANSFORM.Patreon.WindowTitle",
-      icon: "fa-solid fa-wand-magic-sparkles",
+      icon: "fa-solid fa-masks-theater",
       resizable: false
     },
     position: {

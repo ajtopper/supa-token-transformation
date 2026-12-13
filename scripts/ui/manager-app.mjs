@@ -98,7 +98,7 @@ export class TransformationManagerApp extends HandlebarsApplicationMixin(Applica
     classes: [MODULE_ID, "standard-form", "themed"],
     window: {
       title: "SUPA_TRANSFORM.Manager.WindowTitle",
-      icon: "fa-solid fa-wand-magic-sparkles",
+      icon: "fa-solid fa-masks-theater",
       contentTag: "form",
       resizable: true
     },

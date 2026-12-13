@@ -10,7 +10,7 @@ export function registerSceneControls(controls) {
   controls.tokens.tools.supaTokenTransformation = {
     name: "supaTokenTransformation",
     title: "SUPA_TRANSFORM.Controls.OpenManager",
-    icon: "fa-solid fa-wand-magic-sparkles",
+    icon: "fa-solid fa-masks-theater",
     order: Object.keys(controls.tokens.tools).length + 1,
     button: true,
     visible: Boolean(globalThis.game?.user?.isGM),

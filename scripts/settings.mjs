@@ -26,7 +26,7 @@ const SETTINGS_GROUPS = [
   {
     setting: SETTINGS.DEFAULT_STAGE_COUNT,
     titleKey: "SUPA_TRANSFORM.Settings.Groups.StageDefaults",
-    icon: "fa-solid fa-wand-magic-sparkles"
+    icon: "fa-solid fa-masks-theater"
   },
   {
     setting: SETTINGS.THEME,
