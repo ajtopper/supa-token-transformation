@@ -6,6 +6,12 @@ Whether you are running a **multi-phase boss fight**, a **mythic ascension**, a 
 
 ---
 
+## Demo
+
+- **[▶ Watch the Demo Video (WebM, 7.44 MB)](demo/demo-supa-token-transformation.webm)** — Live demonstration of **Supa Token Transformation** in Foundry VTT v14.
+
+---
+
 ## Why GMs Use Supa Token Transformation
 
 - **Zero-Ceremony 1-Click Triggers in Combat:** Switch between **Base State** and **Stages 1–10** directly from the Manager Combat Strip, the **Token HUD** quick-transform popover, or **hotbar Macros**—with no confirmation popups breaking encounter momentum.
