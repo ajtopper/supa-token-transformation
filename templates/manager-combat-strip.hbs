@@ -1,38 +1,81 @@
-<section class="rounded-lg border border-base-300 bg-base-200 p-2.5 flex flex-col gap-2 shrink-0">
+<section class="rounded-lg border border-base-300 bg-base-200/80 p-2.5 flex flex-col gap-2 shrink-0">
   <div class="flex items-center justify-between gap-2 flex-wrap">
-    <div class="flex items-center gap-2 min-w-0">
-      <img src="{{selectedActor.img}}" alt="{{selectedActor.name}}" class="w-8 h-8 rounded-full object-cover border border-primary/50" />
+    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+      <img src="{{selectedActor.img}}" alt="{{selectedActor.name}}" class="w-9 h-9 rounded-full object-cover border border-primary/50 shrink-0 bg-base-300" />
       <div class="min-w-0">
-        <div class="font-bold text-sm truncate">{{selectedActor.name}}</div>
-        {{#if controlledTokenName}}
-          <div class="text-[11px] text-primary">{{controlledTokenName}}</div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="font-bold text-sm truncate">{{selectedActor.name}}</span>
+          <button
+            type="button"
+            class="btn btn-xs btn-ghost px-1 shrink-0 supa-fav-btn {{#if selectedActor.isFavorite}}is-favorite{{/if}}"
+            data-action="toggleFavorite"
+            data-actor-id="{{selectedActor.id}}"
+            aria-pressed="{{#if selectedActor.isFavorite}}true{{else}}false{{/if}}"
+            aria-label="{{selectedActor.favoriteLabel}}"
+            data-tooltip="{{selectedActor.favoriteLabel}}"
+          >
+            <i class="{{#if selectedActor.isFavorite}}fa-solid{{else}}fa-regular{{/if}} fa-star" aria-hidden="true"></i>
+          </button>
+          <span class="badge badge-xs {{#if isBaseActive}}badge-outline border-base-content/30 bg-base-300/70{{else}}badge-primary{{/if}} supa-num">{{activeStageBadge}}</span>
+        </div>
+        {{#if controlledTokenBadge}}
+          <div class="text-[11px] text-primary font-medium truncate">{{controlledTokenBadge}}</div>
         {{else}}
-          <div class="text-[11px] opacity-70">{{localize "SUPA_TRANSFORM.Manager.NoControlledTokenHint"}}</div>
+          <div class="text-[11px] opacity-75 truncate" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.NoControlledTokenHint'}}">{{localize "SUPA_TRANSFORM.Manager.NoControlledTokenHint"}}</div>
         {{/if}}
       </div>
     </div>
 
-    <div class="flex items-center gap-1 flex-wrap">
+    <div class="flex items-center gap-1.5 flex-wrap shrink-0">
       <button type="button" class="btn btn-xs btn-outline" data-action="newProfile">
-        <i class="fa-solid fa-plus"></i> {{localize "SUPA_TRANSFORM.Manager.NewProfile"}}
+        <i class="fa-solid fa-plus" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.NewProfile"}}
       </button>
       {{#if activeProfile}}
-        <button type="button" class="btn btn-xs btn-ghost" data-action="generateMacros" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.GenerateMacros'}}">
-          <i class="fa-solid fa-bolt"></i>
-        </button>
-        <button type="button" class="btn btn-xs btn-ghost" data-action="copyProfile" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.CopyProfile'}}">
-          <i class="fa-solid fa-copy"></i>
-        </button>
-        <button type="button" class="btn btn-xs btn-ghost" data-action="exportJson" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.ExportJson'}}">
-          <i class="fa-solid fa-file-export"></i>
+        <button
+          type="button"
+          class="btn btn-xs btn-outline"
+          data-action="generateMacros"
+          data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.GenerateMacros'}}"
+        >
+          <i class="fa-solid fa-bolt" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.MacrosShort"}}
         </button>
       {{/if}}
-      <button type="button" class="btn btn-xs btn-ghost" data-action="importJson" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.ImportJson'}}">
-        <i class="fa-solid fa-file-import"></i>
-      </button>
-      <button type="button" class="btn btn-xs btn-ghost" data-action="openCompendium" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.OpenCompendium'}}">
-        <i class="fa-solid fa-book"></i>
-      </button>
+
+      <details class="supa-actions-dropdown relative">
+        <summary class="btn btn-xs btn-outline flex items-center gap-1">
+          <span>{{localize "SUPA_TRANSFORM.Manager.ActionsMenu"}}</span>
+          <i class="fa-solid fa-chevron-down text-xs" aria-hidden="true"></i>
+        </summary>
+        <div class="supa-actions-menu hidden flex-col absolute right-0 mt-1 w-48 rounded-lg border border-base-300 bg-base-100 shadow-xl py-1 z-30">
+          {{#if activeProfile}}
+            <button type="button" class="btn btn-xs btn-ghost justify-start font-normal rounded-none px-3" data-action="renameProfile">
+              <i class="fa-solid fa-pen w-3.5" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.RenameProfile"}}
+            </button>
+            <button type="button" class="btn btn-xs btn-ghost justify-start font-normal rounded-none px-3" data-action="duplicateProfile">
+              <i class="fa-solid fa-clone w-3.5" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.DuplicateProfile"}}
+            </button>
+            <button type="button" class="btn btn-xs btn-ghost justify-start font-normal rounded-none px-3" data-action="copyProfile">
+              <i class="fa-solid fa-copy w-3.5" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.CopyProfile"}}
+            </button>
+            <div class="my-1 border-t border-base-300"></div>
+            <button type="button" class="btn btn-xs btn-ghost justify-start font-normal rounded-none px-3" data-action="exportJson">
+              <i class="fa-solid fa-file-export w-3.5" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.ExportJson"}}
+            </button>
+          {{/if}}
+          <button type="button" class="btn btn-xs btn-ghost justify-start font-normal rounded-none px-3" data-action="importJson">
+            <i class="fa-solid fa-file-import w-3.5" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.ImportJson"}}
+          </button>
+          <button type="button" class="btn btn-xs btn-ghost justify-start font-normal rounded-none px-3" data-action="openCompendium">
+            <i class="fa-solid fa-book w-3.5" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.OpenCompendium"}}
+          </button>
+          {{#if activeProfile}}
+            <div class="my-1 border-t border-base-300"></div>
+            <button type="button" class="btn btn-xs btn-ghost justify-start font-medium text-error rounded-none px-3" data-action="deleteProfile">
+              <i class="fa-solid fa-trash w-3.5" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.DeleteProfile"}}
+            </button>
+          {{/if}}
+        </div>
+      </details>
     </div>
   </div>
 
@@ -50,11 +93,23 @@
           </button>
         {{/each}}
         {{#if activeProfile}}
-          <button type="button" class="btn btn-xs btn-ghost" data-action="renameProfile" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.RenameProfile'}}">
-            <i class="fa-solid fa-pen"></i>
+          <button
+            type="button"
+            class="btn btn-xs btn-ghost"
+            data-action="renameProfile"
+            data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.RenameProfile'}}"
+            aria-label="{{localize 'SUPA_TRANSFORM.Manager.RenameProfile'}}"
+          >
+            <i class="fa-solid fa-pen" aria-hidden="true"></i>
           </button>
-          <button type="button" class="btn btn-xs btn-ghost text-error" data-action="deleteProfile" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.DeleteProfile'}}">
-            <i class="fa-solid fa-trash"></i>
+          <button
+            type="button"
+            class="btn btn-xs btn-ghost text-error"
+            data-action="deleteProfile"
+            data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.DeleteProfile'}}"
+            aria-label="{{localize 'SUPA_TRANSFORM.Manager.DeleteProfile'}}"
+          >
+            <i class="fa-solid fa-trash" aria-hidden="true"></i>
           </button>
         {{/if}}
       </div>
@@ -71,19 +126,25 @@
           {{#each combatStages}}
             <button
               type="button"
-              class="btn btn-xs {{#if isActive}}btn-primary{{else}}btn-outline{{/if}}"
+              class="btn btn-xs supa-num max-w-[104px] truncate {{#if isActive}}btn-primary{{else}}btn-outline{{/if}}"
               data-action="activateStage"
               data-stage-index="{{index}}"
               data-tooltip="{{label}}"
             >
-              {{index}}
+              {{triggerText}}
             </button>
           {{/each}}
-          <button type="button" class="btn btn-xs btn-ghost" data-action="previousStage" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.PreviousStageButton'}}">
-            <i class="fa-solid fa-backward-step"></i>
+          <button
+            type="button"
+            class="btn btn-xs btn-ghost"
+            data-action="previousStage"
+            data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.PreviousStageButton'}}"
+            aria-label="{{localize 'SUPA_TRANSFORM.Manager.PreviousStageButton'}}"
+          >
+            <i class="fa-solid fa-backward-step" aria-hidden="true"></i>
           </button>
           <button type="button" class="btn btn-xs btn-primary" data-action="nextStage">
-            <i class="fa-solid fa-play"></i> {{localize "SUPA_TRANSFORM.Manager.NextStageButton"}}
+            <i class="fa-solid fa-play" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.NextStageButton"}}
           </button>
         </div>
       {{/if}}

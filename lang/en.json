@@ -13,6 +13,12 @@
       "NoProfiles": "No Transformation Profiles configured."
     },
     "Settings": {
+      "Groups": {
+        "UiAndWorkflow": "UI & Workflow",
+        "Macros": "Macros",
+        "StageDefaults": "Stage & Choreography Defaults",
+        "ClientPreferences": "Client Preferences"
+      },
       "EnableTokenHud": {
         "Name": "Enable Token HUD Quick-Transform",
         "Hint": "Show a 1-click transformation button on the Token HUD for tokens whose Actor has Transformation Profiles."
@@ -21,13 +27,53 @@
         "Name": "Enable Actor Sheet Header Button",
         "Hint": "Show a Transformations shortcut button in the header of GM-viewed Actor sheets."
       },
+      "DefaultManagerFilter": {
+        "Name": "Default Manager Actor Filter",
+        "Hint": "Choose whether the Transformation Manager sidebar starts showing all World Actors or only those with Profiles."
+      },
+      "LinkedTokenSyncScope": {
+        "Name": "Linked Token Sync Scope",
+        "Hint": "Choose whether transforming a linked Actor updates tokens only on the active Scene or across all Scenes.",
+        "CurrentScene": "Active Scene Only",
+        "AllScenes": "All Scenes"
+      },
+      "ShowTransformNotifications": {
+        "Name": "Show GM Transformation Notifications",
+        "Hint": "Display informational toast notifications when activating a Stage or reverting to Base State."
+      },
       "AutoGenerateMacros": {
         "Name": "Auto-Generate World Macros",
         "Hint": "Automatically create and sync World Macros in a dedicated folder when saving Transformation Profiles."
       },
+      "AutoGenerateMacroMode": {
+        "Name": "Auto-Generated Macro Mode",
+        "Hint": "Choose whether auto-generation creates one macro per Stage (plus Revert) or a single cycling/picker macro per Profile.",
+        "PerStage": "Per-Stage Macros (+ Revert)",
+        "Single": "Single Smart Profile Macro"
+      },
+      "MacroRootFolderName": {
+        "Name": "World Macros Root Folder",
+        "Hint": "Folder name used when generating World Macros for Transformation Profiles."
+      },
       "DefaultStageCount": {
         "Name": "Default Stage Count",
         "Hint": "Number of Stages created automatically when adding a new Transformation Profile (1 to 10)."
+      },
+      "DefaultBurstLayer": {
+        "Name": "Default Burst Animation Layer",
+        "Hint": "Default canvas layer seeded for Transition Burst animations on new Stages."
+      },
+      "DefaultAuraLayer": {
+        "Name": "Default Persistent Aura Layer",
+        "Hint": "Default canvas layer seeded for Persistent Stage Auras on new Stages."
+      },
+      "DefaultVfxScale": {
+        "Name": "Default VFX Scale Multiplier",
+        "Hint": "Default scale multiplier relative to token size for burst and aura animations on new Stages."
+      },
+      "DefaultSwapDelayMs": {
+        "Name": "Default Visual Swap Delay (ms)",
+        "Hint": "Default delay in milliseconds between burst start and token visual swap on new Stages."
       },
       "DefaultCameraDuration": {
         "Name": "Default Camera Zoom Duration (ms)",
@@ -36,6 +82,14 @@
       "DefaultCameraScale": {
         "Name": "Default Camera Target Zoom",
         "Hint": "Default target canvas scale used when camera choreography is enabled on a Stage."
+      },
+      "DefaultCameraAudience": {
+        "Name": "Default Camera Audience",
+        "Hint": "Default target clients seeded for camera choreography on new Stages."
+      },
+      "DefaultCameraPostBehavior": {
+        "Name": "Default Camera Post-Animation Behavior",
+        "Hint": "Default camera behavior after zooming onto the transforming token on new Stages."
       },
       "Theme": {
         "Name": "UI Theme",
@@ -47,50 +101,86 @@
         "Name": "Disable Transformation Camera Pan",
         "Hint": "Opt out of automatic camera pan/zoom movements triggered by token transformations on this client."
       },
+      "DisableVisualVfx": {
+        "Name": "Disable Transformation Visual VFX (Client)",
+        "Hint": "Opt out of Sequencer burst and persistent aura animations on this client."
+      },
       "SfxVolumeMultiplier": {
         "Name": "Transformation SFX Volume Multiplier",
         "Hint": "Client-side volume multiplier (0.0 to 1.0) applied to transformation sound effects."
+      },
+      "ShowWelcomeScreen": {
+        "Name": "Show Welcome Screen on Login",
+        "Hint": "Display the Supa Token Transformation welcome screen for the GM when loading a world."
       }
     },
     "Manager": {
       "WindowTitle": "Supa Token Transformation",
       "SearchActorsPlaceholder": "Search World Actors...",
       "FilterAll": "All",
+      "FilterFavorites": "Favorites",
       "FilterWithProfiles": "With Profiles",
       "FilterAllFolders": "All Folders",
       "FilterAllTypes": "All Types",
+      "EmptyFilterResults": "No Actors match the current search or filters.",
+      "EmptyFavoritesHint": "No favorite Actors yet. Click the star on any Actor to pin it here.",
+      "ShowAllActors": "Show All Actors",
+      "FavoriteActor": "Add to Favorites",
+      "UnfavoriteActor": "Remove from Favorites",
+      "ResetFilters": "Reset Filters",
       "ProfileCount": "{count} profile(s)",
+      "ProfileCountSingle": "{count} profile",
+      "ProfileCountPlural": "{count} profiles",
       "ActiveStageBadge": "Stage {index}",
+      "BaseStateBadge": "Base",
       "SelectActorPrompt": "Select an Actor from the list to configure or trigger transformations.",
       "ControlledTokenBadge": "Target Token: {name}",
       "NoControlledTokenHint": "No token selected on canvas; live triggers will auto-resolve if a sole or linked token exists on this scene.",
       "NewProfile": "New Profile",
+      "CreateFirstProfile": "Create Transformation Profile",
       "RenameProfile": "Rename Profile",
+      "DuplicateProfile": "Duplicate on Actor",
       "DeleteProfile": "Delete Profile",
       "CopyProfile": "Copy to Actor",
       "ExportJson": "Export JSON",
       "ImportJson": "Import JSON",
       "GenerateMacros": "Generate Macros",
+      "MacrosShort": "Macros",
+      "ActionsMenu": "Actions",
       "OpenCompendium": "Macro Compendium",
-      "NoProfilesEmpty": "This Actor has no Transformation Profiles yet. Create one to initialize Stages.",
+      "NoProfilesEmpty": "This Actor has no Transformation Profiles yet. Create one to set up Stages or import an existing JSON profile.",
       "BaseButton": "Base",
       "NextStageButton": "Next",
       "PreviousStageButton": "Prev",
       "AddStage": "Add Stage",
       "DuplicateStage": "Duplicate Stage",
-      "MoveStageUp": "Move Stage Up",
-      "MoveStageDown": "Move Stage Down",
+      "StageDuplicateShort": "Duplicate",
+      "MoveStageUp": "Move Stage Left",
+      "MoveStageDown": "Move Stage Right",
       "DeleteStage": "Delete Stage",
       "SaveChanges": "Save Profile",
-      "TabVisuals": "1. Visuals & Name",
-      "TabBonuses": "2. Sheet Bonuses",
-      "TabChoreography": "3. Animation, Audio & Camera"
+      "DiscardChanges": "Discard",
+      "UnsavedChanges": "Unsaved changes",
+      "AllChangesSaved": "All changes saved",
+      "TabVisuals": "Visuals & Name",
+      "TabBonuses": "Sheet Bonuses",
+      "TabChoreography": "Animation, Audio & Camera"
     },
     "Stage": {
       "Label": "Stage Name",
-      "TokenImage": "Token Image (texture.src)",
-      "ActorAvatar": "Actor Portrait (img)",
+      "TokenImage": "Token Artwork",
+      "TokenImageTooltip": "Updates Token canvas artwork (texture.src). Leave blank to preserve Base State.",
+      "ActorAvatar": "Actor Portrait",
+      "ActorAvatarTooltip": "Updates Actor sheet portrait (img). Leave blank to preserve Base State.",
       "PickFile": "Browse File",
+      "PickFileShort": "Browse",
+      "OpenTokenizer": "Create with Tokenizer 2",
+      "TokenizerUnavailable": "Tokenizer 2 (module not active)",
+      "InheritsBasePlaceholder": "Inherits Base State...",
+      "PreviewBaseLabel": "Base State",
+      "PreviewStageLabel": "Stage Preview",
+      "PreviewInheritsArt": "Inherits base artwork",
+      "PreviewCustomArt": "Custom artwork set",
       "DimensionsGroup": "Grid Size & Scale (Optional)",
       "Width": "Width",
       "Height": "Height",
@@ -115,7 +205,8 @@
       "BlankInheritsHint": "Blank visual fields preserve the captured Base State."
     },
     "Bonuses": {
-      "ManagedEffectsTitle": "Managed Active Effects (system.changes)",
+      "ManagedEffectsTitle": "Managed Active Effects",
+      "ManagedEffectsHint": "Applied cleanly via ActiveEffect#system.changes",
       "AddRule": "Add Rule",
       "RemoveRule": "Remove Rule",
       "AttributeKey": "Attribute Key",
@@ -136,7 +227,22 @@
       "MacroHookTitle": "Optional On-Enter Macro Hook",
       "MacroHookPlaceholder": "Macro UUID (e.g. Macro.xyz...)"
     },
+    "Patreon": {
+      "WindowTitle": "Welcome — Supa Token Transformation",
+      "Title": "Supa Token Transformation is free forever",
+      "Subtitle": "Multi-stage, 1-click boss and NPC transformations for Foundry VTT v14.",
+      "HighlightVisuals": "Swap token artwork, portraits, scale, dynamic rings, and names across up to 10 Stages.",
+      "HighlightEffects": "Apply system-agnostic Active Effects, resource actions, and per-Stage Macros.",
+      "HighlightChoreography": "Sync Sequencer VFX bursts, persistent auras, SFX/ambient audio, and camera zoom.",
+      "Body": "Support Tales of Dan on Patreon to discover more Foundry VTT v14 modules.",
+      "VisitButton": "Visit Tales of Dan Patreon",
+      "OpenManagerButton": "Open Manager",
+      "DontShowAgain": "Do not show again",
+      "DismissButton": "Close"
+    },
     "Choreography": {
+      "EnabledBadge": "Enabled",
+      "DisabledBadge": "Off",
       "BurstTitle": "Transition Burst Animation",
       "EnableBurst": "Enable burst animation",
       "AuraTitle": "Persistent Stage Aura",
@@ -145,7 +251,6 @@
       "Layer": "Canvas Layer",
       "LayerAbove": "Above Tokens",
       "LayerBelow": "Below Tokens",
-      "AboveLighting": "Render Above Lighting",
       "Scale": "Scale Multiplier",
       "SwapDelayMs": "Visual Swap Delay (ms)",
       "GifWebpHint": "Foundry PIXI renders animated .gif/.webp as frame 0 unless an animation module is active; .webm (VP8 with alpha) is recommended.",
@@ -153,6 +258,30 @@
       "SfxFile": "Transition SFX",
       "SfxVolume": "SFX Volume",
       "SfxDelayMs": "SFX Delay (ms)",
+      "SfxFadeOut": "Enable SFX Fadeout",
+      "SfxFadeOutMs": "Fadeout Duration (ms)",
+      "SfxLimitDuration": "Trim SFX Range (In / Out)",
+      "SfxMaxDurationMs": "Max Duration (ms)",
+      "SfxInLabel": "In",
+      "SfxOutLabel": "Out",
+      "SfxInMs": "In (ms)",
+      "SfxOutMs": "Out (ms)",
+      "SfxInMarker": "Start Marker (In)",
+      "SfxOutMarker": "End Marker (Out)",
+      "SfxListenFull": "Listen Full",
+      "SfxListenFullHint": "Play full audio track to scout In/Out points",
+      "SfxMarkIn": "Mark In",
+      "SfxMarkInHint": "Set Start (In) to current playhead position",
+      "SfxMarkOut": "Mark Out",
+      "SfxMarkOutHint": "Set End (Out) to current playhead position",
+      "SfxScrubHint": "Click wave to listen from point",
+      "SfxResetRange": "Reset Full",
+      "SfxLoadedDuration": "Duration: {duration}",
+      "SfxReadingDuration": "Reading duration...",
+      "SfxDurationUnknown": "Duration: unavailable",
+      "PreviewPlay": "Preview Media",
+      "PreviewStop": "Stop Preview",
+      "PreviewLabel": "Animation Preview",
       "AmbientFile": "Looping Stage Ambient Audio",
       "AmbientVolume": "Ambient Volume",
       "CameraTitle": "Optional Camera Zoom Choreography",
@@ -184,6 +313,13 @@
     "Dialogs": {
       "DeleteProfileTitle": "Delete Transformation Profile?",
       "DeleteProfileContent": "Delete profile \"{name}\"? This cannot be undone.",
+      "DeleteStageTitle": "Delete Stage?",
+      "DeleteStageContent": "Delete Stage {index} (\"{name}\")? This removes all settings in this stage.",
+      "UnsavedGuardTitle": "Unsaved Changes",
+      "UnsavedGuardSwitchContent": "You have unsaved edits on \"{name}\". Save them before switching?",
+      "UnsavedGuardTriggerContent": "You have unsaved edits on \"{name}\". Save before triggering so the canvas uses your latest changes?",
+      "SaveAndContinue": "Save & Continue",
+      "DiscardAndContinue": "Discard & Continue",
       "CopyProfileTitle": "Copy Profile to Another Actor",
       "CopyProfileTarget": "Target Actor",
       "ImportJsonTitle": "Import Transformation Profile JSON",
@@ -193,9 +329,12 @@
     },
     "Notifications": {
       "ProfileSaved": "Saved Transformation Profile \"{name}\".",
+      "ProfileDuplicated": "Duplicated Transformation Profile \"{name}\".",
+      "ProfileDeleted": "Deleted Transformation Profile \"{name}\".",
       "ProfileCopied": "Copied profile \"{name}\" to {actor}.",
       "ProfileImported": "Imported Transformation Profile \"{name}\".",
       "ExportCopied": "Profile JSON copied to clipboard.",
+      "PreviewNoFile": "Select or enter a media file path to preview.",
       "InvalidJson": "Invalid Transformation Profile JSON.",
       "StageActivated": "{token} transformed into Stage {index}: {label}.",
       "RevertedToBase": "{token} reverted to Base State.",
@@ -206,6 +345,7 @@
       "DependenciesMissing": "Sequencer or socketlib is inactive. Visual VFX or remote camera choreography will degrade gracefully.",
       "MacrosGenerated": "Generated {count} Macro(s) in folder \"{folder}\".",
       "CompendiumMissing": "Macro Compendium pack was not found.",
+      "TokenizerMissing": "Enable the Tokenizer 2 module to use the Tokenizer editor button.",
       "GmOnly": "Only a GM can trigger token transformations.",
       "TransformRollback": "Transformation encountered an error and was rolled back: {detail}"
     }

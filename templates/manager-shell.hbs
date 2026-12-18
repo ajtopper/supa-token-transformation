@@ -1,5 +1,5 @@
-<div class="{{moduleId}} flex flex-col h-full min-h-0 bg-base-100 text-base-content" data-theme="{{themeName}}">
-  <div class="grid grid-cols-[260px_1fr] flex-1 min-h-0 overflow-hidden">
+<div class="{{moduleId}} @container flex flex-col h-full min-h-0 bg-base-100 text-base-content" data-theme="{{themeName}}">
+  <div class="grid grid-cols-1 @md:grid-cols-[256px_1fr] flex-1 min-h-0 overflow-hidden">
     {{> "modules/supa-token-transformation/templates/manager-sidebar.hbs"}}
 
     <div class="flex flex-col min-h-0 overflow-hidden p-3 gap-3">
@@ -8,14 +8,25 @@
         {{#if activeProfile}}
           {{> "modules/supa-token-transformation/templates/manager-stage-editor.hbs"}}
         {{else}}
-          <div class="alert bg-base-200 border border-base-300 text-sm">
-            <i class="fa-solid fa-sparkles text-primary"></i>
-            <span>{{localize "SUPA_TRANSFORM.Manager.NoProfilesEmpty"}}</span>
+          <div class="flex-1 flex flex-col items-center justify-center text-center gap-3 p-6 rounded-lg border border-dashed border-base-300 bg-base-200/40">
+            <div class="w-11 h-11 rounded-full bg-primary/15 text-primary flex items-center justify-center text-lg">
+              <i class="fa-solid fa-masks-theater" aria-hidden="true"></i>
+            </div>
+            <p class="text-sm max-w-[44ch] opacity-85">{{localize "SUPA_TRANSFORM.Manager.NoProfilesEmpty"}}</p>
+            <div class="flex items-center gap-2 flex-wrap justify-center">
+              <button type="button" class="btn btn-sm btn-primary" data-action="newProfile">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.CreateFirstProfile"}}
+              </button>
+              <button type="button" class="btn btn-sm btn-outline" data-action="importJson">
+                <i class="fa-solid fa-file-import" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.ImportJson"}}
+              </button>
+            </div>
           </div>
         {{/if}}
       {{else}}
-        <div class="flex items-center justify-center flex-1 text-sm opacity-70">
-          {{localize "SUPA_TRANSFORM.Manager.SelectActorPrompt"}}
+        <div class="flex-1 flex flex-col items-center justify-center text-center gap-2 p-6 text-sm opacity-75">
+          <i class="fa-solid fa-users text-2xl opacity-50" aria-hidden="true"></i>
+          <span>{{localize "SUPA_TRANSFORM.Manager.SelectActorPrompt"}}</span>
         </div>
       {{/if}}
     </div>

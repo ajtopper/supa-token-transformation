@@ -1,4 +1,5 @@
 import { FLAG_KEYS, MODULE_ID, RESOURCE_MODES } from "../constants.mjs";
+import { normalizeEffectChangeType } from "./schema.mjs";
 
 /**
  * Remove all ActiveEffects created by Supa Token Transformation on the target Actor.
@@ -82,7 +83,7 @@ export async function applyStageEffects({
         system: {
           changes: managedEffects.map((rule) => ({
             key: rule.key,
-            mode: Number(rule.mode ?? globalThis.CONST?.ACTIVE_EFFECT_MODES?.ADD ?? 2),
+            type: normalizeEffectChangeType(rule.type, rule.mode),
             value: String(rule.value ?? "0"),
             priority: rule.priority ?? null
           }))

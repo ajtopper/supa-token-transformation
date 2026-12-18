@@ -1,5 +1,6 @@
-import { NAME_MODES } from "../constants.mjs";
-import { localize, format } from "../localization.mjs";
+import { LINKED_SYNC_SCOPES, NAME_MODES, SETTINGS } from "../constants.mjs";
+import { localize, format, log } from "../localization.mjs";
+import { getSetting } from "../settings.mjs";
 import {
   clearManagedEffects,
   restoreLinkedEffectStates,
@@ -54,6 +55,21 @@ export function resolveStageName(baseName, naming = {}) {
   return baseName;
 }
 
+function serializeColorValue(val) {
+  if (val === null || val === undefined || val === "") return null;
+  if (typeof val === "string") return val.trim() || null;
+  if (typeof val?.css === "string") return val.css || null;
+  if (typeof val?.toString === "function") {
+    const str = String(val.toString());
+    return str.startsWith("#") ? str : null;
+  }
+  return null;
+}
+
+function toOptionalMediaPath(val) {
+  return typeof val === "string" && val.trim().length > 0 ? val.trim() : null;
+}
+
 function captureBaseStateSnapshot(tokenDoc, actor, profiles) {
   const allLinkedIds = new Set();
   for (const prof of profiles) {
@@ -71,23 +87,23 @@ function captureBaseStateSnapshot(tokenDoc, actor, profiles) {
     capturedAt: Date.now(),
     token: {
       name: tokenDoc.name,
-      width: tokenDoc.width,
-      height: tokenDoc.height,
-      textureSrc: tokenDoc.texture?.src ?? null,
-      scaleX: tokenDoc.texture?.scaleX ?? 1,
-      scaleY: tokenDoc.texture?.scaleY ?? 1,
+      width: Math.max(0.5, Number(tokenDoc.width) || 1),
+      height: Math.max(0.5, Number(tokenDoc.height) || 1),
+      textureSrc: toOptionalMediaPath(tokenDoc.texture?.src),
+      scaleX: Number(tokenDoc.texture?.scaleX) || 1,
+      scaleY: Number(tokenDoc.texture?.scaleY) || 1,
       ring: {
         enabled: Boolean(tokenDoc.ring?.enabled),
-        ringColor: tokenDoc.ring?.colors?.ring ?? null,
-        backgroundColor: tokenDoc.ring?.colors?.background ?? null,
-        effects: tokenDoc.ring?.effects ?? 0,
-        subjectTexture: tokenDoc.ring?.subject?.texture ?? null,
-        subjectScale: tokenDoc.ring?.subject?.scale ?? 1
+        ringColor: serializeColorValue(tokenDoc.ring?.colors?.ring),
+        backgroundColor: serializeColorValue(tokenDoc.ring?.colors?.background),
+        effects: Math.max(0, Math.round(Number(tokenDoc.ring?.effects) || 0)),
+        subjectTexture: toOptionalMediaPath(tokenDoc.ring?.subject?.texture),
+        subjectScale: Math.max(0.5, Number(tokenDoc.ring?.subject?.scale) || 1)
       }
     },
     actor: {
       name: actor?.name ?? tokenDoc.name,
-      img: actor?.img ?? null,
+      img: toOptionalMediaPath(actor?.img),
       linkedEffectDisabledStates
     }
   };
@@ -109,7 +125,7 @@ function buildTokenUpdateFromStage(baseToken, stage) {
     update["ring.colors.ring"] = visuals.ring.ringColor ?? baseToken.ring.ringColor;
     update["ring.colors.background"] = visuals.ring.backgroundColor ?? baseToken.ring.backgroundColor;
     update["ring.effects"] = visuals.ring.effects ?? baseToken.ring.effects;
-    update["ring.subject.texture"] = visuals.ring.subjectTexture ?? baseToken.ring.subjectTexture;
+    update["ring.subject.texture"] = visuals.ring.subjectTexture ?? visuals.tokenImg ?? baseToken.ring.subjectTexture;
     update["ring.subject.scale"] = visuals.ring.subjectScale ?? baseToken.ring.subjectScale;
   } else {
     update["ring.enabled"] = baseToken.ring.enabled;
@@ -124,36 +140,99 @@ function buildTokenUpdateFromStage(baseToken, stage) {
 }
 
 function buildTokenRevertUpdate(baseToken) {
-  return {
+  const ring = baseToken.ring ?? {};
+  const update = {
     name: baseToken.name,
-    width: baseToken.width,
-    height: baseToken.height,
-    "texture.src": baseToken.textureSrc,
-    "texture.scaleX": baseToken.scaleX,
-    "texture.scaleY": baseToken.scaleY,
-    "ring.enabled": baseToken.ring.enabled,
-    "ring.colors.ring": baseToken.ring.ringColor,
-    "ring.colors.background": baseToken.ring.backgroundColor,
-    "ring.effects": baseToken.ring.effects,
-    "ring.subject.texture": baseToken.ring.subjectTexture,
-    "ring.subject.scale": baseToken.ring.subjectScale
+    width: Math.max(0.5, Number(baseToken.width) || 1),
+    height: Math.max(0.5, Number(baseToken.height) || 1),
+    "texture.scaleX": Number(baseToken.scaleX) || 1,
+    "texture.scaleY": Number(baseToken.scaleY) || 1,
+    "ring.enabled": Boolean(ring.enabled),
+    "ring.colors.ring": serializeColorValue(ring.ringColor),
+    "ring.colors.background": serializeColorValue(ring.backgroundColor),
+    "ring.effects": Math.max(0, Math.round(Number(ring.effects) || 0)),
+    "ring.subject.texture": toOptionalMediaPath(ring.subjectTexture),
+    "ring.subject.scale": Math.max(0.5, Number(ring.subjectScale) || 1)
   };
+  const textureSrc = toOptionalMediaPath(baseToken.textureSrc);
+  if (textureSrc) {
+    update["texture.src"] = textureSrc;
+  }
+  return update;
+}
+
+function getLinkedTargetScenes(extraScene = null) {
+  const activeScene = globalThis.canvas?.scene;
+  const syncScope = getSetting(SETTINGS.LINKED_TOKEN_SYNC_SCOPE, LINKED_SYNC_SCOPES.CURRENT_SCENE);
+  if (syncScope === LINKED_SYNC_SCOPES.ALL_SCENES && globalThis.game?.scenes?.contents) {
+    return [...globalThis.game.scenes.contents];
+  }
+  return [...new Set([activeScene, extraScene].filter(Boolean))];
+}
+
+function collectLinkedTokens(actorId, extraScene = null) {
+  if (!actorId) return [];
+  const tokens = [];
+  for (const scene of getLinkedTargetScenes(extraScene)) {
+    for (const tok of scene?.tokens ?? []) {
+      if (tok.actorId === actorId && tok.actorLink) tokens.push(tok);
+    }
+  }
+  return tokens;
+}
+
+async function interruptTokenChoreography(tokenDoc, targetActor, choreographyAdapter) {
+  if (!tokenDoc) return;
+  cancelPendingTransition(tokenDoc.id);
+  await choreographyAdapter?.endPersistent?.({ tokenDoc });
+
+  if (tokenDoc.actorLink) {
+    const actorId = tokenDoc.actorId ?? targetActor?.id;
+    for (const tok of collectLinkedTokens(actorId, tokenDoc.parent)) {
+      if (tok.id === tokenDoc.id) continue;
+      cancelPendingTransition(tok.id);
+      await choreographyAdapter?.endPersistent?.({ tokenDoc: tok });
+    }
+  }
 }
 
 async function updateTargetTokens(tokenDoc, updatePayload) {
-  const scene = globalThis.canvas?.scene;
-  if (tokenDoc.actorLink && scene?.tokens) {
-    const linked = scene.tokens.filter((t) => t.actorId === tokenDoc.actorId && t.actorLink);
+  if (tokenDoc.actorLink) {
+    let updatedAny = false;
+    for (const scene of getLinkedTargetScenes(tokenDoc.parent)) {
+      const linked = (scene?.tokens ?? []).filter((t) => t.actorId === tokenDoc.actorId && t.actorLink);
+      if (linked.length > 0 && typeof scene.updateEmbeddedDocuments === "function") {
+        await scene.updateEmbeddedDocuments(
+          "Token",
+          linked.map((t) => ({ _id: t.id, ...updatePayload })),
+          { panCamera: false }
+        );
+        updatedAny = true;
+      }
+    }
+    if (updatedAny) return;
+  }
+  await tokenDoc.update(updatePayload, { panCamera: false });
+}
+
+async function updateLinkedTokensForActor(actor, updatePayload, choreographyAdapter = null) {
+  if (!actor) return;
+  for (const scene of getLinkedTargetScenes()) {
+    const linked = (scene?.tokens ?? []).filter((t) => t.actorId === actor.id && t.actorLink);
+    for (const tok of linked) {
+      cancelPendingTransition(tok.id);
+      if (choreographyAdapter?.endPersistent) {
+        await choreographyAdapter.endPersistent({ tokenDoc: tok });
+      }
+    }
     if (linked.length > 0 && typeof scene.updateEmbeddedDocuments === "function") {
       await scene.updateEmbeddedDocuments(
         "Token",
         linked.map((t) => ({ _id: t.id, ...updatePayload })),
         { panCamera: false }
       );
-      return;
     }
   }
-  await tokenDoc.update(updatePayload, { panCamera: false });
 }
 
 /**
@@ -180,7 +259,7 @@ export async function activateStage({ tokenDoc, profileId, stageIndex, choreogra
   }
 
   const targetActor = tokenDoc.actor;
-  cancelPendingTransition(tokenDoc.id);
+  await interruptTokenChoreography(tokenDoc, targetActor, choreographyAdapter);
 
   let runtimeState = getRuntimeState(tokenDoc);
   const baseState = runtimeState?.baseState ?? captureBaseStateSnapshot(tokenDoc, targetActor, profiles);
@@ -196,10 +275,6 @@ export async function activateStage({ tokenDoc, profileId, stageIndex, choreogra
   }
 
   try {
-    if (choreographyAdapter?.endPersistent) {
-      await choreographyAdapter.endPersistent({ tokenDoc });
-    }
-
     await clearManagedEffects(targetActor);
     await restoreLinkedEffectStates(targetActor, baseState.actor.linkedEffectDisabledStates);
 
@@ -248,13 +323,15 @@ export async function activateStage({ tokenDoc, profileId, stageIndex, choreogra
       }
     }
 
-    globalThis.ui?.notifications?.info?.(
-      format("SUPA_TRANSFORM.Notifications.StageActivated", {
-        token: tokenUpdate.name,
-        index: stage.index,
-        label: stage.label
-      })
-    );
+    if (getSetting(SETTINGS.SHOW_TRANSFORM_NOTIFICATIONS, true)) {
+      globalThis.ui?.notifications?.info?.(
+        format("SUPA_TRANSFORM.Notifications.StageActivated", {
+          token: tokenUpdate.name,
+          index: stage.index,
+          label: stage.label
+        })
+      );
+    }
     return true;
   } catch (err) {
     // Best-effort rollback to Base State on partial mutation error
@@ -277,42 +354,76 @@ export async function activateStage({ tokenDoc, profileId, stageIndex, choreogra
 }
 
 /**
- * Revert a transformed Token (or linked Actor) cleanly back to its captured Base State.
+ * Revert a transformed Token (or linked World Actor) cleanly back to its captured Base State.
  * @param {object} params
- * @param {object} params.tokenDoc
+ * @param {object|null} [params.tokenDoc]
+ * @param {object|null} [params.actor]
  * @param {object} [params.choreographyAdapter]
  */
-export async function revertToBase({ tokenDoc, choreographyAdapter = null }) {
+export async function revertToBase({ tokenDoc = null, actor = null, choreographyAdapter = null } = {}) {
   if (!globalThis.game?.user?.isGM) {
     globalThis.ui?.notifications?.warn?.(localize("SUPA_TRANSFORM.Notifications.GmOnly"));
     return false;
   }
-  if (!tokenDoc) return false;
+  if (!tokenDoc && !actor) return false;
 
-  cancelPendingTransition(tokenDoc.id);
-  const runtimeState = getRuntimeState(tokenDoc);
+  if (tokenDoc) cancelPendingTransition(tokenDoc.id);
+
+  const runtimeState = (tokenDoc ? getRuntimeState(tokenDoc) : null)
+    ?? (actor ? getRuntimeState(actor) : null);
   if (!runtimeState?.baseState) return false;
 
-  const targetActor = tokenDoc.actor;
+  const targetActor = tokenDoc?.actor
+    ?? (tokenDoc?.actorLink ? (tokenDoc.baseActor ?? globalThis.game?.actors?.get?.(tokenDoc.actorId)) : null)
+    ?? actor;
   const { baseState } = runtimeState;
 
-  if (choreographyAdapter?.endPersistent) {
-    await choreographyAdapter.endPersistent({ tokenDoc });
+  try {
+    if (tokenDoc) {
+      await interruptTokenChoreography(tokenDoc, targetActor, choreographyAdapter);
+    }
+
+    await clearManagedEffects(targetActor);
+    await restoreLinkedEffectStates(targetActor, baseState.actor?.linkedEffectDisabledStates);
+
+    const revertTokenPayload = buildTokenRevertUpdate(baseState.token ?? {});
+    if (tokenDoc) {
+      await updateTargetTokens(tokenDoc, revertTokenPayload);
+    } else if (actor) {
+      await updateLinkedTokensForActor(actor, revertTokenPayload, choreographyAdapter);
+    }
+
+    if (targetActor) {
+      const actorUpdate = {};
+      if (typeof baseState.actor?.name === "string" && baseState.actor.name.trim()) {
+        actorUpdate.name = baseState.actor.name;
+      }
+      if (baseState.actor && "img" in baseState.actor) {
+        actorUpdate.img = toOptionalMediaPath(baseState.actor.img);
+      }
+      if (Object.keys(actorUpdate).length > 0) {
+        await targetActor.update(actorUpdate);
+      }
+    }
+
+    if (tokenDoc) await clearRuntimeState(tokenDoc);
+    if (actor && (!tokenDoc || tokenDoc.actorLink)) await clearRuntimeState(actor);
+
+    if (getSetting(SETTINGS.SHOW_TRANSFORM_NOTIFICATIONS, true)) {
+      globalThis.ui?.notifications?.info?.(
+        format("SUPA_TRANSFORM.Notifications.RevertedToBase", {
+          token: baseState.token?.name ?? targetActor?.name ?? ""
+        })
+      );
+    }
+    return true;
+  } catch (err) {
+    log(`Revert to Base failed: ${err.message}`, "error");
+    globalThis.ui?.notifications?.error?.(
+      format("SUPA_TRANSFORM.Notifications.TransformRollback", { detail: err.message })
+    );
+    return false;
   }
-
-  await clearManagedEffects(targetActor);
-  await restoreLinkedEffectStates(targetActor, baseState.actor.linkedEffectDisabledStates);
-  await updateTargetTokens(tokenDoc, buildTokenRevertUpdate(baseState.token));
-
-  if (targetActor) {
-    await targetActor.update({ img: baseState.actor.img, name: baseState.actor.name });
-  }
-
-  await clearRuntimeState(tokenDoc);
-  globalThis.ui?.notifications?.info?.(
-    format("SUPA_TRANSFORM.Notifications.RevertedToBase", { token: baseState.token.name })
-  );
-  return true;
 }
 
 /**

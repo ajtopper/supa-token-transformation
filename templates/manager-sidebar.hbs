@@ -1,16 +1,20 @@
-<aside class="flex flex-col min-h-0 border-r border-base-300 bg-base-200/60 p-2.5 gap-2">
-  <input
-    type="search"
-    class="input input-sm input-bordered w-full"
-    data-filter="search"
-    value="{{searchQuery}}"
-    placeholder="{{localize 'SUPA_TRANSFORM.Manager.SearchActorsPlaceholder'}}"
-  />
+<aside class="flex flex-col min-h-0 border-b @md:border-b-0 @md:border-r border-base-300 bg-base-200/60 p-2.5 gap-2 max-h-[220px] @md:max-h-none">
+  <div class="relative">
+    <input
+      type="search"
+      name="actorSearch"
+      class="input input-sm w-full"
+      data-filter="search"
+      value="{{searchQuery}}"
+      aria-label="{{localize 'SUPA_TRANSFORM.Manager.SearchActorsPlaceholder'}}"
+      placeholder="{{localize 'SUPA_TRANSFORM.Manager.SearchActorsPlaceholder'}}"
+    />
+  </div>
 
-  <div class="flex items-center gap-1">
+  <div class="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-base-100 border border-base-300">
     <button
       type="button"
-      class="btn btn-xs flex-1 {{#if isFilterAll}}btn-primary{{else}}btn-ghost{{/if}}"
+      class="btn btn-xs px-1.5 {{#if isFilterAll}}bg-base-300 border-base-content/20 font-semibold text-base-content{{else}}btn-ghost opacity-75{{/if}}"
       data-action="setActorFilter"
       data-value="all"
     >
@@ -18,22 +22,31 @@
     </button>
     <button
       type="button"
-      class="btn btn-xs flex-1 {{#if isFilterWithProfiles}}btn-primary{{else}}btn-ghost{{/if}}"
+      class="btn btn-xs px-1.5 {{#if isFilterFavorites}}bg-base-300 border-base-content/20 font-semibold text-base-content{{else}}btn-ghost opacity-75{{/if}}"
+      data-action="setActorFilter"
+      data-value="favorites"
+    >
+      <i class="fa-solid fa-star text-xs {{#if isFilterFavorites}}text-primary{{/if}}" aria-hidden="true"></i>
+      <span class="truncate">{{localize "SUPA_TRANSFORM.Manager.FilterFavorites"}}</span>
+    </button>
+    <button
+      type="button"
+      class="btn btn-xs px-1.5 {{#if isFilterWithProfiles}}bg-base-300 border-base-content/20 font-semibold text-base-content{{else}}btn-ghost opacity-75{{/if}}"
       data-action="setActorFilter"
       data-value="withProfiles"
     >
-      {{localize "SUPA_TRANSFORM.Manager.FilterWithProfiles"}}
+      <span class="truncate">{{localize "SUPA_TRANSFORM.Manager.FilterWithProfiles"}}</span>
     </button>
   </div>
 
   <div class="grid grid-cols-2 gap-1">
-    <select class="select select-xs select-bordered w-full" data-filter="folder">
+    <select class="select select-xs w-full" data-filter="folder" aria-label="{{localize 'SUPA_TRANSFORM.Manager.FilterAllFolders'}}">
       <option value="">{{localize "SUPA_TRANSFORM.Manager.FilterAllFolders"}}</option>
       {{#each folders}}
         <option value="{{this}}" {{#if (eq this ../folderFilter)}}selected{{/if}}>{{this}}</option>
       {{/each}}
     </select>
-    <select class="select select-xs select-bordered w-full" data-filter="type">
+    <select class="select select-xs w-full" data-filter="type" aria-label="{{localize 'SUPA_TRANSFORM.Manager.FilterAllTypes'}}">
       <option value="">{{localize "SUPA_TRANSFORM.Manager.FilterAllTypes"}}</option>
       {{#each types}}
         <option value="{{this}}" {{#if (eq this ../typeFilter)}}selected{{/if}}>{{this}}</option>
@@ -42,24 +55,66 @@
   </div>
 
   <div class="supa-actor-list flex-1 min-h-0 overflow-y-auto flex flex-col gap-1 pr-0.5">
-    {{#each actors}}
-      <button
-        type="button"
-        class="btn btn-sm justify-between h-auto py-1.5 px-2 text-left {{#if isSelected}}btn-primary/20 border-primary{{else}}btn-ghost bg-base-100/60{{/if}}"
-        data-action="selectActor"
-        data-actor-id="{{id}}"
-      >
-        <div class="flex items-center gap-2 min-w-0">
-          <img src="{{img}}" alt="{{name}}" class="w-6 h-6 rounded object-cover shrink-0" />
-          <div class="min-w-0">
-            <div class="text-xs font-semibold truncate">{{name}}</div>
-            <div class="text-[11px] opacity-70 truncate">{{profileCountLabel}}</div>
-          </div>
+    {{#if actors.length}}
+      {{#each actors}}
+        <div
+          class="supa-actor-row flex items-center gap-0.5 rounded-lg border transition-colors {{#if isSelected}}bg-primary/15 border-primary text-base-content{{else}}border-transparent bg-base-100/60 hover:bg-base-100{{/if}}"
+          data-actor-row="{{id}}"
+          data-actor-name="{{nameLower}}"
+        >
+          <button
+            type="button"
+            class="btn btn-sm btn-ghost flex-1 min-w-0 justify-between h-auto py-1.5 px-2 text-left border-0 bg-transparent hover:bg-transparent"
+            data-action="selectActor"
+            data-actor-id="{{id}}"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <img src="{{img}}" alt="{{name}}" class="w-7 h-7 rounded object-cover shrink-0 bg-base-300" />
+              <div class="min-w-0">
+                <div class="text-xs font-semibold truncate">{{name}}</div>
+                <div class="text-[11px] opacity-75 truncate supa-num">{{profileSubtitle}}</div>
+              </div>
+            </div>
+            {{#if activeBadge}}
+              <span class="badge badge-xs badge-primary shrink-0 supa-num">{{activeBadge}}</span>
+            {{/if}}
+          </button>
+          <button
+            type="button"
+            class="btn btn-xs btn-ghost px-1.5 shrink-0 mr-0.5 supa-fav-btn {{#if isFavorite}}is-favorite{{/if}}"
+            data-action="toggleFavorite"
+            data-actor-id="{{id}}"
+            aria-pressed="{{#if isFavorite}}true{{else}}false{{/if}}"
+            aria-label="{{favoriteLabel}}"
+            data-tooltip="{{favoriteLabel}}"
+          >
+            <i class="{{#if isFavorite}}fa-solid{{else}}fa-regular{{/if}} fa-star" aria-hidden="true"></i>
+          </button>
         </div>
-        {{#if activeBadge}}
-          <span class="badge badge-xs badge-primary shrink-0">{{activeBadge}}</span>
+      {{/each}}
+      <div class="hidden flex-col items-center justify-center text-center gap-2 py-6 px-2 text-xs opacity-75" data-empty-search-state>
+        <span>{{localize "SUPA_TRANSFORM.Manager.EmptyFilterResults"}}</span>
+        <button type="button" class="btn btn-xs btn-outline" data-action="resetFilters">
+          <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.ResetFilters"}}
+        </button>
+      </div>
+    {{else}}
+      <div class="flex flex-col items-center justify-center text-center gap-2 py-6 px-2 text-xs opacity-75">
+        {{#if showFavoritesEmptyHint}}
+          <i class="fa-regular fa-star text-lg opacity-60" aria-hidden="true"></i>
+          <span>{{localize "SUPA_TRANSFORM.Manager.EmptyFavoritesHint"}}</span>
+          <button type="button" class="btn btn-xs btn-outline" data-action="resetFilters">
+            <i class="fa-solid fa-users" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.ShowAllActors"}}
+          </button>
+        {{else}}
+          <span>{{localize "SUPA_TRANSFORM.Manager.EmptyFilterResults"}}</span>
+          {{#if hasActiveFilters}}
+            <button type="button" class="btn btn-xs btn-outline" data-action="resetFilters">
+              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.ResetFilters"}}
+            </button>
+          {{/if}}
         {{/if}}
-      </button>
-    {{/each}}
+      </div>
+    {{/if}}
   </div>
 </aside>

@@ -15,7 +15,7 @@ export function handleActorSheetHeaderControls(app, controls) {
   if (controls.some((c) => c.action === "supaTokenTransformation")) return;
 
   controls.push({
-    icon: "fa-solid fa-wand-magic-sparkles",
+    icon: "fa-solid fa-masks-theater",
     label: "SUPA_TRANSFORM.ActorSheet.OpenManager",
     action: "supaTokenTransformation",
     onClick: () => TransformationManagerApp.openForActor(actor)
@@ -36,7 +36,7 @@ export function handleLegacyActorSheetHeaderButtons(app, buttons) {
 
   buttons.unshift({
     class: "supa-token-transformation-btn",
-    icon: "fa-solid fa-wand-magic-sparkles",
+    icon: "fa-solid fa-masks-theater",
     label: "SUPA_TRANSFORM.ActorSheet.OpenManager",
     onclick: () => TransformationManagerApp.openForActor(actor)
   });

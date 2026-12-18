@@ -26,5 +26,4 @@ Before concluding any task, run:
 ```powershell
 npm run build
 npm test
-node "C:\Users\ajtop\OneDrive\Documents\CODE\tales-of-dan-foundry-skill\scripts\audit-module.mjs" .
 ```

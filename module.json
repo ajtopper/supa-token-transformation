@@ -1,7 +1,7 @@
 {
   "id": "supa-token-transformation",
   "title": "Supa Token Transformation",
-  "description": "Multi-stage, 1-click boss and NPC token transformations with system-agnostic Active Effects, Sequencer VFX, audio, macros, and optional camera choreography.",
+  "description": "1-click multi-stage boss and NPC token transformations for Foundry VTT v14 with system-agnostic Active Effects, Dynamic Token Ring, Sequencer VFX & audio, camera choreography, and macros.",
   "authors": [
     {
       "name": "ajtopper"
@@ -14,6 +14,7 @@
   },
   "url": "https://github.com/ajtopper/supa-token-transformation",
   "manifest": "https://github.com/ajtopper/supa-token-transformation/releases/latest/download/module.json",
+  "download": "https://github.com/ajtopper/supa-token-transformation/releases/latest/download/supa-token-transformation.zip",
   "readme": "README.md",
   "license": "LICENSE.txt",
   "changelog": "CHANGELOG.md",

@@ -2,7 +2,11 @@
 
 /* Tailwind v4 WITHOUT preflight (preflight resets Foundry core UI) */
 @import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@layer utilities {
+  .supa-token-transformation {
+    @tailwind utilities;
+  }
+}
 
 @source "../../templates";
 @source "../../scripts";
@@ -18,8 +22,8 @@
   --color-base-content: oklch(91.5% 0.012 255);
   --color-primary: oklch(76.5% 0.168 72);
   --color-primary-content: oklch(18% 0.02 60);
-  --color-secondary: oklch(64% 0.185 255);
-  --color-secondary-content: oklch(98% 0.01 255);
+  --color-secondary: oklch(50% 0.185 255);
+  --color-secondary-content: oklch(98% 0.008 255);
   --color-accent: oklch(72% 0.175 162);
   --color-accent-content: oklch(16% 0.03 162);
   --color-neutral: oklch(26% 0.018 260);
@@ -50,10 +54,10 @@
   --color-base-200: oklch(24.5% 0.038 50);
   --color-base-300: oklch(32% 0.044 50);
   --color-base-content: oklch(92% 0.035 55);
-  --color-primary: oklch(83% 0.12 75);
-  --color-primary-content: oklch(22% 0.06 50);
-  --color-secondary: oklch(74% 0.13 42);
-  --color-secondary-content: oklch(20% 0.04 42);
+  --color-primary: oklch(83% 0.125 75);
+  --color-primary-content: oklch(20% 0.05 50);
+  --color-secondary: oklch(56% 0.085 215);
+  --color-secondary-content: oklch(97% 0.01 215);
   --color-accent: oklch(75% 0.17 68);
   --color-accent-content: oklch(22% 0.06 50);
   --color-neutral: oklch(28% 0.042 50);
@@ -93,8 +97,8 @@
     --color-base-content: oklch(91.5% 0.012 255);
     --color-primary: oklch(76.5% 0.168 72);
     --color-primary-content: oklch(18% 0.02 60);
-    --color-secondary: oklch(64% 0.185 255);
-    --color-secondary-content: oklch(98% 0.01 255);
+    --color-secondary: oklch(50% 0.185 255);
+    --color-secondary-content: oklch(98% 0.008 255);
     --color-accent: oklch(72% 0.175 162);
     --color-accent-content: oklch(16% 0.03 162);
     --color-neutral: oklch(26% 0.018 260);
@@ -122,21 +126,260 @@
   .supa-token-transformation *::after {
     box-sizing: border-box;
   }
+
+  .supa-token-transformation ::selection {
+    background-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
+    color: var(--color-base-content);
+  }
+
+  .supa-token-transformation :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Browser surfaces: thin themed scrollbars & tabular numbers inside module panels */
+.supa-token-transformation .supa-actor-list,
+.supa-token-transformation .supa-editor-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--color-base-content) 24%, transparent) transparent;
+}
+
+.supa-token-transformation .supa-actor-list::-webkit-scrollbar,
+.supa-token-transformation .supa-editor-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.supa-token-transformation .supa-actor-list::-webkit-scrollbar-thumb,
+.supa-token-transformation .supa-editor-scroll::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+  border-radius: 9999px;
+}
+
+.supa-token-transformation input[type="number"],
+.supa-token-transformation .supa-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Progressive disclosure summaries */
+.supa-token-transformation details.supa-disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.supa-token-transformation details.supa-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.supa-token-transformation details.supa-disclosure > summary .supa-chevron {
+  transition: transform 150ms ease;
+}
+
+.supa-token-transformation details.supa-disclosure[open] > summary .supa-chevron {
+  transform: rotate(90deg);
+}
+
+.supa-token-transformation .btn {
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+}
+
+/* Crisp field contrast for DaisyUI 5 inputs, selects, and textareas */
+.supa-token-transformation .input,
+.supa-token-transformation .select,
+.supa-token-transformation .textarea {
+  background-color: var(--color-base-100);
+  border-color: color-mix(in oklab, var(--color-base-content) 26%, transparent);
+}
+
+.supa-token-transformation .input:focus,
+.supa-token-transformation .select:focus,
+.supa-token-transformation .textarea:focus {
+  border-color: var(--color-primary);
+}
+
+/* Connected folder tabs + elevated tab panel (keeps Rare Amber btn-primary reserved for live combat & dirty save) */
+.supa-token-transformation .supa-tab-shell {
+  --supa-panel-bg: color-mix(in oklab, var(--color-base-200) 88%, var(--color-base-300));
+  --supa-panel-border: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+}
+
+.supa-token-transformation .supa-tab-bar {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding-inline: 0.5rem;
+  margin-bottom: -1px;
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+}
+
+.supa-token-transformation .supa-tab-btn {
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
+  border-bottom-color: transparent;
+  border-radius: 0.5rem 0.5rem 0 0;
+  background-color: color-mix(in oklab, var(--color-base-200) 38%, var(--color-base-100));
+  color: color-mix(in oklab, var(--color-base-content) 74%, transparent);
+  padding: 0.4375rem 0.75rem;
+  margin-bottom: 1px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  position: relative;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.supa-token-transformation .supa-tab-btn > i {
+  opacity: 0.78;
+  transition: color 150ms ease, opacity 150ms ease;
+}
+
+.supa-token-transformation .supa-tab-btn:hover {
+  color: var(--color-base-content);
+  background-color: color-mix(in oklab, var(--color-base-200) 72%, var(--color-base-100));
+  border-color: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+  border-bottom-color: transparent;
+}
+
+.supa-token-transformation .supa-tab-btn:hover > i {
+  opacity: 1;
+}
+
+.supa-token-transformation .supa-tab-btn.supa-tab-active {
+  background-color: var(--supa-panel-bg);
+  color: var(--color-base-content);
+  font-weight: 700;
+  border-color: var(--supa-panel-border);
+  border-bottom-color: transparent;
+  margin-bottom: 0;
+  padding-bottom: calc(0.4375rem + 1px);
+  box-shadow: inset 0 2px 0 var(--color-primary);
+  z-index: 3;
+}
+
+.supa-token-transformation .supa-tab-btn.supa-tab-active > i {
+  color: var(--color-primary);
+  opacity: 1;
+}
+
+.supa-token-transformation .supa-tab-panel {
+  background-color: var(--supa-panel-bg);
+  border: 1px solid var(--supa-panel-border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 6px 16px -6px oklch(0% 0 0 / 0.4);
+}
+
+.supa-token-transformation .supa-tab-panel fieldset,
+.supa-token-transformation .supa-tab-panel details.supa-disclosure,
+.supa-token-transformation .supa-tab-panel .supa-compare-strip {
+  background-color: color-mix(in oklab, var(--color-base-100) 76%, transparent);
+  border-color: color-mix(in oklab, var(--color-base-content) 16%, transparent);
+}
+
+.supa-token-transformation .supa-tab-panel fieldset > legend {
+  color: color-mix(in oklab, var(--color-base-content) 94%, transparent);
+  padding-inline: 0.375rem;
+}
+
+/* Reactive dirty-state footer driven directly by [data-dirty] attribute */
+.supa-token-transformation .supa-footer[data-dirty="false"] .supa-dirty-only {
+  display: none;
+}
+
+.supa-token-transformation .supa-footer[data-dirty="true"] .supa-clean-only {
+  display: none;
+}
+
+.supa-token-transformation .supa-footer[data-dirty="true"] .supa-save-btn {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-content);
+  font-weight: 700;
+}
+
+/* Consolidated Actions dropdown */
+.supa-token-transformation details.supa-actions-dropdown > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.supa-token-transformation details.supa-actions-dropdown > summary::-webkit-details-marker {
+  display: none;
+}
+
+.supa-token-transformation details.supa-actions-dropdown[open] .supa-actions-menu {
+  display: flex;
 }
 
 /* Scoped Foundry range and checkbox resets */
 .supa-token-transformation input[type="range"].range {
-  appearance: none;
-  -webkit-appearance: none;
-  height: var(--range-thumb-size, 1.25rem) !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  height: 1.25rem !important;
   padding: 0 !important;
   margin: 0 !important;
   border: none !important;
   background-color: transparent !important;
   background-image: none !important;
   box-shadow: none !important;
+  overflow: visible !important;
   line-height: 1 !important;
   vertical-align: middle !important;
+  cursor: pointer !important;
+}
+
+.supa-token-transformation input[type="range"].range::-webkit-slider-runnable-track {
+  width: 100% !important;
+  height: 0.375rem !important;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 22%, transparent) !important;
+  border-radius: 9999px !important;
+  background: var(--color-base-300) !important;
+  box-shadow: none !important;
+}
+
+.supa-token-transformation input[type="range"].range::-webkit-slider-thumb {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  position: relative !important;
+  inset-block-start: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 0.875rem !important;
+  height: 0.875rem !important;
+  margin-top: 0 !important;
+  border-radius: 9999px !important;
+  border: 2px solid var(--color-base-100) !important;
+  background: var(--color-primary) !important;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-primary) 55%, transparent) !important;
+}
+
+.supa-token-transformation input[type="range"].range::-moz-range-track {
+  width: 100% !important;
+  height: 0.375rem !important;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 22%, transparent) !important;
+  border-radius: 9999px !important;
+  background: var(--color-base-300) !important;
+  box-shadow: none !important;
+}
+
+.supa-token-transformation input[type="range"].range::-moz-range-thumb {
+  appearance: none !important;
+  width: 0.875rem !important;
+  height: 0.875rem !important;
+  margin-top: 0 !important;
+  border-radius: 9999px !important;
+  border: 2px solid var(--color-base-100) !important;
+  background: var(--color-primary) !important;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-primary) 55%, transparent) !important;
 }
 
 .supa-token-transformation input[type="checkbox"].checkbox {
@@ -198,6 +441,73 @@
 }
 
 /* Compact Token HUD quick-transform popover */
+.supa-token-transformation .supa-sfx-timeline {
+  cursor: pointer;
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc(10% - 1px),
+    color-mix(in oklab, var(--color-base-content) 10%, transparent) calc(10% - 1px),
+    color-mix(in oklab, var(--color-base-content) 10%, transparent) 10%
+  );
+}
+
+.supa-token-transformation .supa-sfx-wave-bar {
+  flex: 1 1 0;
+  min-height: 12%;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--color-base-content) 30%, transparent);
+  transition: background-color 120ms ease;
+}
+
+.supa-token-transformation .supa-sfx-wave-bar.supa-sfx-wave-active {
+  background: color-mix(in oklab, var(--color-primary) 88%, transparent);
+}
+
+.supa-token-transformation .supa-sfx-dim {
+  background: color-mix(in oklab, var(--color-base-300) 62%, transparent);
+}
+
+.supa-token-transformation .supa-sfx-fade-zone {
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in oklab, var(--color-base-100) 78%, transparent)
+  );
+}
+
+.supa-token-transformation .supa-sfx-handle {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  transform: translateX(-50%);
+  min-width: 1.5rem;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  border: 1.5px solid var(--color-base-100);
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  font-size: 0.5625rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ew-resize;
+  z-index: 20;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.supa-token-transformation .supa-sfx-handle-out {
+  background: var(--color-secondary);
+  color: var(--color-secondary-content);
+}
+
+.supa-token-transformation .supa-sfx-handle:focus-visible {
+  outline: 2px solid var(--color-base-content);
+  outline-offset: 1px;
+}
 .supa-token-hud-wrapper {
   position: relative;
 }
@@ -209,4 +519,57 @@
   min-width: 220px;
   max-width: 280px;
   z-index: 80;
+}
+
+.supa-token-hud-popover.supa-hud-flip-left {
+  left: auto;
+  right: calc(100% + 8px);
+}
+
+/* Welcome window inherits standard ApplicationV2 framing & centering */
+
+/* Configure Settings section headers */
+.supa-settings-group-header {
+  margin: 1.25rem 0 0.5rem 0;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px solid rgba(140, 150, 175, 0.35);
+}
+
+.supa-settings-group-header:first-child {
+  margin-top: 0.35rem;
+}
+
+.supa-settings-group-header h4.supa-settings-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text-primary, inherit);
+  border: none;
+}
+
+.supa-settings-group-header h4.supa-settings-title i {
+  opacity: 0.85;
+  font-size: 0.9rem;
+}
+
+/* Favorite Actor star buttons (sidebar & selected actor header) */
+.supa-token-transformation .supa-fav-btn {
+  color: color-mix(in oklab, var(--color-base-content) 42%, transparent);
+  transition: color 150ms ease, transform 150ms ease, opacity 150ms ease;
+}
+
+.supa-token-transformation .supa-actor-row:hover .supa-fav-btn:not(.is-favorite),
+.supa-token-transformation .supa-fav-btn:hover {
+  color: var(--color-base-content);
+}
+
+.supa-token-transformation .supa-fav-btn.is-favorite {
+  color: var(--color-primary);
+}
+
+.supa-token-transformation .supa-fav-btn.is-favorite:hover {
+  color: color-mix(in oklab, var(--color-primary) 82%, var(--color-base-content));
 }

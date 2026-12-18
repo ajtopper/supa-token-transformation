@@ -71,7 +71,7 @@ test("state-store routes runtime state to TokenDocument when unlinked and World 
   assert.equal(unlinkedToken.flags["supa-token-transformation"]?.state, undefined);
 });
 
-test("normalizeStage handles expandObject numeric-keyed managedEffects and mixed linkedEffectIds", () => {
+test("normalizeStage handles expandObject numeric-keyed managedEffects, legacy numeric modes, and mixed linkedEffectIds", () => {
   setupFoundryMock();
   const normalized = validateAndNormalizeProfile({
     name: "FormData Shape",
@@ -80,7 +80,8 @@ test("normalizeStage handles expandObject numeric-keyed managedEffects and mixed
         label: "S1",
         bonuses: {
           managedEffects: {
-            0: { key: "system.attributes.ac.bonus", mode: "2", value: "+3", priority: "" }
+            0: { key: "system.attributes.ac.bonus", mode: "2", value: "+3", priority: "" },
+            1: { key: "system.attributes.hp.max", type: "override", value: "200", priority: "10" }
           },
           linkedEffectIds: [false, "eff-1", "eff-1"]
         }
@@ -88,7 +89,101 @@ test("normalizeStage handles expandObject numeric-keyed managedEffects and mixed
     ]
   });
 
-  assert.equal(normalized.stages[0].bonuses.managedEffects.length, 1);
-  assert.equal(normalized.stages[0].bonuses.managedEffects[0].mode, 2);
+  assert.equal(normalized.stages[0].bonuses.managedEffects.length, 2);
+  assert.equal(normalized.stages[0].bonuses.managedEffects[0].type, "add");
+  assert.equal(normalized.stages[0].bonuses.managedEffects[1].type, "override");
   assert.deepEqual(normalized.stages[0].bonuses.linkedEffectIds, ["eff-1"]);
+});
+
+test("schema normalizes SFX fadeOut toggle and duration cleanly", () => {
+  setupFoundryMock();
+  const stage = createDefaultStage(1);
+  assert.equal(stage.choreography.audio.sfxFadeOut, false);
+  assert.equal(stage.choreography.audio.sfxFadeOutMs, 1000);
+
+  const normalized = validateAndNormalizeProfile({
+    name: "SFX Fade",
+    stages: [
+      {
+        label: "Stage 1",
+        choreography: {
+          audio: {
+            sfxFile: "sfx/transform.ogg",
+            sfxVolume: 0.6,
+            sfxDelayMs: 100,
+            sfxFadeOut: true,
+            sfxFadeOutMs: "1500"
+          }
+        }
+      }
+    ]
+  });
+  assert.equal(normalized.stages[0].choreography.audio.sfxFadeOut, true);
+  assert.equal(normalized.stages[0].choreography.audio.sfxFadeOutMs, 1500);
+
+  const zeroFade = validateAndNormalizeProfile({
+    name: "Zero Fade",
+    stages: [
+      {
+        choreography: {
+          audio: { sfxFadeOut: true, sfxFadeOutMs: 0 }
+        }
+      }
+    ]
+  });
+  assert.equal(zeroFade.stages[0].choreography.audio.sfxFadeOutMs, 0);
+});
+
+test("schema normalizes SFX max duration limit and source duration metadata cleanly", () => {
+  setupFoundryMock();
+  const stage = createDefaultStage(1);
+  assert.equal(stage.choreography.audio.sfxMaxDurationEnabled, false);
+  assert.equal(stage.choreography.audio.sfxMaxDurationMs, 2000);
+  assert.equal(stage.choreography.audio.sfxSourceDurationMs, null);
+
+  const normalized = validateAndNormalizeProfile({
+    name: "Trimmed SFX",
+    stages: [
+      {
+        label: "Stage 1",
+        choreography: {
+          audio: {
+            sfxFile: "sfx/epic_roar.ogg",
+            sfxMaxDurationEnabled: true,
+            sfxMaxDurationMs: "3500",
+            sfxSourceDurationMs: "8450.6",
+            sfxFadeOut: true,
+            sfxFadeOutMs: 1000
+          }
+        }
+      }
+    ]
+  });
+
+  assert.equal(normalized.stages[0].choreography.audio.sfxMaxDurationEnabled, true);
+  assert.equal(normalized.stages[0].choreography.audio.sfxMaxDurationMs, 3500);
+  assert.equal(normalized.stages[0].choreography.audio.sfxStartMs, 0);
+  assert.equal(normalized.stages[0].choreography.audio.sfxEndMs, 3500);
+  assert.equal(normalized.stages[0].choreography.audio.sfxSourceDurationMs, 8451);
+
+  const ranged = validateAndNormalizeProfile({
+    name: "In Out Range",
+    stages: [
+      {
+        label: "Stage 1",
+        choreography: {
+          audio: {
+            sfxFile: "sfx/epic_roar.ogg",
+            sfxMaxDurationEnabled: true,
+            sfxStartMs: "1200",
+            sfxEndMs: "4000",
+            sfxSourceDurationMs: 6000
+          }
+        }
+      }
+    ]
+  });
+  assert.equal(ranged.stages[0].choreography.audio.sfxStartMs, 1200);
+  assert.equal(ranged.stages[0].choreography.audio.sfxEndMs, 4000);
+  assert.equal(ranged.stages[0].choreography.audio.sfxMaxDurationMs, 2800);
 });

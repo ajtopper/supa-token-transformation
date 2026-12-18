@@ -244,6 +244,7 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
   const notifications = { info: [], warn: [], error: [] };
   const sequencerCalls = [];
   const endedEffects = [];
+  const endedSounds = [];
   const socketCalls = [];
   const panCalls = [];
 
@@ -307,6 +308,10 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
     tieToDocuments(docs) { this._current.tied = docs.map((d) => d.id); return this; }
     volume(v) { this._current.volume = v; return this; }
     delay(ms) { this._current.delay = ms; return this; }
+    duration(ms) { this._current.duration = ms; return this; }
+    timeRange(startMs, endMs) { this._current.timeRange = [startMs, endMs]; return this; }
+    fadeOutAudio(ms, opts) { this._current.fadeOut = { duration: ms, ...(opts ?? {}) }; return this; }
+    locally(b = true) { this._current.locally = b; return this; }
     async play() {
       sequencerCalls.push(deepClone(this._sections));
       return true;
@@ -382,7 +387,15 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
   };
 
   globalThis.CONST = {
-    ACTIVE_EFFECT_MODES: { CUSTOM: 0, MULTIPLY: 1, ADD: 2, DOWNGRADE: 3, UPGRADE: 4, OVERRIDE: 5, SUBTRACT: 6 }
+    ACTIVE_EFFECT_CHANGE_TYPES: {
+      custom: 0,
+      multiply: 10,
+      add: 20,
+      subtract: 20,
+      downgrade: 30,
+      upgrade: 40,
+      override: 50
+    }
   };
 
   globalThis.ui = {
@@ -409,6 +422,12 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
     EffectManager: {
       endEffects: async (query) => {
         endedEffects.push(query);
+        return true;
+      }
+    },
+    SoundManager: {
+      endSounds: async (query) => {
+        endedSounds.push(query);
         return true;
       }
     }
@@ -441,6 +460,10 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
       contents: folders,
       find: (fn) => folders.find(fn)
     },
+    scenes: {
+      contents: [mockScene],
+      [Symbol.iterator]: function* () { yield* this.contents; }
+    },
     macros: {
       contents: macros,
       filter: (fn) => macros.filter(fn)
@@ -452,6 +475,7 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
       ["socketlib", { id: "socketlib", active: true }]
     ]),
     settings: {
+      settings: registeredSettings,
       register(mod, key, def) {
         registeredSettings.set(`${mod}.${key}`, def);
         if (!settings.has(`${mod}.${key}`)) settings.set(`${mod}.${key}`, def.default);
@@ -512,6 +536,7 @@ export function setupFoundryMock({ isGM = true, systemId = "dnd5e" } = {}) {
     notifications,
     sequencerCalls,
     endedEffects,
+    endedSounds,
     socketCalls,
     panCalls,
     mockScene,

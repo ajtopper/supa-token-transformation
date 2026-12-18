@@ -1,4 +1,4 @@
-import { FLAG_KEYS, MODULE_ID, SCHEMA_VERSION } from "../constants.mjs";
+import { FLAG_KEYS, MODULE_ID, SCHEMA_VERSION, SETTINGS } from "../constants.mjs";
 import { validateAndNormalizeProfile } from "./schema.mjs";
 
 function clone(value) {
@@ -135,4 +135,73 @@ export async function clearRuntimeState(docOrToken) {
   const host = typeof docOrToken?.actorLink === "boolean" ? resolveRuntimeStateHost(docOrToken) : docOrToken;
   if (!host) return;
   await writeReplacedFlagObject(host, FLAG_KEYS.STATE, null);
+}
+
+function normalizeFavoriteIdList(rawIds, existingActors = null) {
+  if (!Array.isArray(rawIds)) return [];
+  const validIds = existingActors
+    ? new Set(
+        Array.from(existingActors, (entry) => (typeof entry === "string" ? entry : entry?.id))
+          .filter((id) => typeof id === "string" && id.trim().length > 0)
+      )
+    : null;
+
+  const seen = new Set();
+  const out = [];
+  for (const raw of rawIds) {
+    if (typeof raw !== "string") continue;
+    const id = raw.trim();
+    if (!id || seen.has(id)) continue;
+    if (validIds && !validIds.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+/**
+ * Read persisted World Actor favorite IDs, optionally pruning deleted Actors.
+ * @param {Iterable<object|string>|null} [existingActors]
+ * @returns {string[]}
+ */
+export function getFavoriteActorIds(existingActors = null) {
+  let raw = [];
+  try {
+    raw = globalThis.game?.settings?.get?.(MODULE_ID, SETTINGS.FAVORITE_ACTORS) ?? [];
+  } catch {
+    raw = [];
+  }
+  return normalizeFavoriteIdList(raw, existingActors);
+}
+
+/**
+ * Check whether an Actor ID is currently favorited.
+ * @param {string} actorId
+ * @param {Iterable<object|string>|null} [existingActors]
+ * @returns {boolean}
+ */
+export function isActorFavorite(actorId, existingActors = null) {
+  if (typeof actorId !== "string" || !actorId.trim()) return false;
+  return getFavoriteActorIds(existingActors).includes(actorId.trim());
+}
+
+/**
+ * Toggle a World Actor's favorite status and persist the pruned list.
+ * @param {string} actorId
+ * @param {Iterable<object|string>|null} [existingActors]
+ * @returns {Promise<{ isFavorite: boolean, favoriteIds: string[] }>}
+ */
+export async function toggleActorFavorite(actorId, existingActors = null) {
+  const id = typeof actorId === "string" ? actorId.trim() : "";
+  const actorsList = existingActors ?? globalThis.game?.actors?.contents ?? null;
+  const current = getFavoriteActorIds(actorsList);
+  if (!id) return { isFavorite: false, favoriteIds: current };
+
+  const exists = current.includes(id);
+  const next = exists
+    ? current.filter((entry) => entry !== id)
+    : [...current, id];
+
+  await globalThis.game?.settings?.set?.(MODULE_ID, SETTINGS.FAVORITE_ACTORS, next);
+  return { isFavorite: !exists, favoriteIds: next };
 }

@@ -5,78 +5,184 @@
       {{#each combatStages}}
         <button
           type="button"
-          class="btn btn-xs {{#if isEditing}}btn-secondary{{else}}btn-ghost bg-base-200{{/if}}"
+          class="btn btn-xs supa-num {{#if isEditing}}btn-secondary{{else}}bg-base-200 border border-base-300/80{{/if}}"
           data-action="selectStage"
           data-stage-index="{{index}}"
         >
-          {{index}}. {{label}}
+          {{pillText}}
         </button>
       {{/each}}
       {{#if canAddStage}}
         <button type="button" class="btn btn-xs btn-outline" data-action="addStage">
-          <i class="fa-solid fa-plus"></i> {{localize "SUPA_TRANSFORM.Manager.AddStage"}}
+          <i class="fa-solid fa-plus" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.AddStage"}}
         </button>
       {{/if}}
     </div>
 
     <div class="flex items-center gap-1">
       {{#if canAddStage}}
-        <button type="button" class="btn btn-xs btn-ghost" data-action="duplicateStage" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.DuplicateStage'}}">
-          <i class="fa-solid fa-clone"></i>
+        <button
+          type="button"
+          class="btn btn-xs btn-ghost"
+          data-action="duplicateStage"
+          data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.DuplicateStage'}}"
+        >
+          <i class="fa-solid fa-clone" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.StageDuplicateShort"}}
         </button>
       {{/if}}
-      <button type="button" class="btn btn-xs btn-ghost" data-action="moveStageUp" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.MoveStageUp'}}">
-        <i class="fa-solid fa-arrow-left"></i>
+      <button
+        type="button"
+        class="btn btn-xs btn-ghost"
+        data-action="moveStageUp"
+        data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.MoveStageUp'}}"
+        aria-label="{{localize 'SUPA_TRANSFORM.Manager.MoveStageUp'}}"
+      >
+        <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
       </button>
-      <button type="button" class="btn btn-xs btn-ghost" data-action="moveStageDown" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.MoveStageDown'}}">
-        <i class="fa-solid fa-arrow-right"></i>
+      <button
+        type="button"
+        class="btn btn-xs btn-ghost"
+        data-action="moveStageDown"
+        data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.MoveStageDown'}}"
+        aria-label="{{localize 'SUPA_TRANSFORM.Manager.MoveStageDown'}}"
+      >
+        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
       </button>
       {{#if canDeleteStage}}
-        <button type="button" class="btn btn-xs btn-ghost text-error" data-action="deleteStage" data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.DeleteStage'}}">
-          <i class="fa-solid fa-trash"></i>
+        <button
+          type="button"
+          class="btn btn-xs btn-ghost text-error"
+          data-action="deleteStage"
+          data-tooltip="{{localize 'SUPA_TRANSFORM.Manager.DeleteStage'}}"
+          aria-label="{{localize 'SUPA_TRANSFORM.Manager.DeleteStage'}}"
+        >
+          <i class="fa-solid fa-trash" aria-hidden="true"></i>
         </button>
       {{/if}}
     </div>
   </div>
 
-  <!-- 3-Tab Switcher -->
-  <div class="flex items-center gap-1 border-b border-base-300 pb-2 shrink-0">
-    <button type="button" class="btn btn-xs {{#if isTabVisuals}}btn-primary{{else}}btn-ghost{{/if}}" data-action="setEditorTab" data-tab="visuals">
-      {{localize "SUPA_TRANSFORM.Manager.TabVisuals"}}
-    </button>
-    <button type="button" class="btn btn-xs {{#if isTabBonuses}}btn-primary{{else}}btn-ghost{{/if}}" data-action="setEditorTab" data-tab="bonuses">
-      {{localize "SUPA_TRANSFORM.Manager.TabBonuses"}}
-    </button>
-    <button type="button" class="btn btn-xs {{#if isTabChoreography}}btn-primary{{else}}btn-ghost{{/if}}" data-action="setEditorTab" data-tab="choreography">
-      {{localize "SUPA_TRANSFORM.Manager.TabChoreography"}}
-    </button>
-  </div>
+  <div class="supa-tab-shell flex flex-col flex-1 min-h-0">
+    <!-- 3-Tab Switcher (connected folder tabs preserving Rare Amber hierarchy) -->
+    <div class="supa-tab-bar" role="tablist">
+      <button type="button" role="tab" aria-selected="{{#if isTabVisuals}}true{{else}}false{{/if}}" class="supa-tab-btn {{#if isTabVisuals}}supa-tab-active{{/if}}" data-action="setEditorTab" data-tab="visuals">
+        <i class="fa-solid fa-image" aria-hidden="true"></i> <span>{{localize "SUPA_TRANSFORM.Manager.TabVisuals"}}</span>
+      </button>
+      <button type="button" role="tab" aria-selected="{{#if isTabBonuses}}true{{else}}false{{/if}}" class="supa-tab-btn {{#if isTabBonuses}}supa-tab-active{{/if}}" data-action="setEditorTab" data-tab="bonuses">
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> <span>{{localize "SUPA_TRANSFORM.Manager.TabBonuses"}}</span>
+      </button>
+      <button type="button" role="tab" aria-selected="{{#if isTabChoreography}}true{{else}}false{{/if}}" class="supa-tab-btn {{#if isTabChoreography}}supa-tab-active{{/if}}" data-action="setEditorTab" data-tab="choreography">
+        <i class="fa-solid fa-film" aria-hidden="true"></i> <span>{{localize "SUPA_TRANSFORM.Manager.TabChoreography"}}</span>
+      </button>
+    </div>
 
-  <!-- Tab Body -->
-  {{#if editingStage}}
-    <div class="supa-editor-scroll flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 pr-1">
-      {{#if isTabVisuals}}
-        <div class="text-xs opacity-70">{{localize "SUPA_TRANSFORM.Stage.BlankInheritsHint"}}</div>
-        <div class="grid grid-cols-3 gap-2">
-          <div>
-            <label class="text-xs font-semibold block mb-1">{{localize "SUPA_TRANSFORM.Stage.Label"}}</label>
-            <input type="text" class="input input-sm input-bordered w-full" name="stage.label" data-stage-field value="{{editingStage.label}}" />
+    <!-- Tab Body -->
+    {{#if editingStage}}
+      <div class="supa-tab-panel flex-1 min-h-0 flex flex-col" role="tabpanel">
+        <div class="supa-editor-scroll flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 pr-1">
+          {{#if isTabVisuals}}
+            <!-- Base -> Stage Visual Comparison Strip -->
+            <div class="supa-compare-strip rounded-lg border border-base-300 bg-base-200/60 p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="flex items-center gap-2 min-w-0">
+              <img src="{{selectedActor.img}}" alt="{{selectedActor.name}}" class="w-9 h-9 rounded-lg object-cover border border-base-300 bg-base-300 shrink-0" />
+              <div class="min-w-0">
+                <div class="text-[11px] opacity-75">{{localize "SUPA_TRANSFORM.Stage.PreviewBaseLabel"}}</div>
+                <div class="text-xs font-semibold truncate">{{selectedActor.name}}</div>
+              </div>
+            </div>
+            <i class="fa-solid fa-arrow-right text-xs opacity-60 shrink-0" aria-hidden="true"></i>
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-9 h-9 rounded-lg border border-secondary/60 bg-base-300 flex items-center justify-center shrink-0 overflow-hidden" data-stage-preview-box="token">
+                <img
+                  src="{{#if editingStage.visuals.tokenImg}}{{editingStage.visuals.tokenImg}}{{else}}{{selectedActor.img}}{{/if}}"
+                  alt="{{editingStage.label}}"
+                  class="w-full h-full object-cover {{#unless editingStage.visuals.tokenImg}}opacity-60{{/unless}}"
+                  data-stage-preview-img="stage.visuals.tokenImg"
+                  data-base-src="{{selectedActor.img}}"
+                />
+              </div>
+              <div class="min-w-0">
+                <div class="text-[11px] opacity-75">{{localize "SUPA_TRANSFORM.Stage.PreviewStageLabel"}}</div>
+                <div class="text-xs font-semibold truncate" data-stage-preview-label>{{editingStage.label}}</div>
+              </div>
+            </div>
           </div>
+          <div class="text-[11px] opacity-75">{{localize "SUPA_TRANSFORM.Stage.BlankInheritsHint"}}</div>
+        </div>
+
+        <div class="grid grid-cols-1 @sm:grid-cols-2 gap-2.5 items-end">
+          <div class="@sm:col-span-2">
+            <label for="supa-stage-label" class="text-xs font-semibold block mb-1">{{localize "SUPA_TRANSFORM.Stage.Label"}}</label>
+            <input id="supa-stage-label" type="text" class="input input-sm w-full" name="stage.label" data-stage-field value="{{editingStage.label}}" />
+          </div>
+
           <div>
-            <label class="text-xs font-semibold block mb-1">{{localize "SUPA_TRANSFORM.Stage.TokenImage"}}</label>
-            <div class="flex gap-1">
-              <input type="text" class="input input-sm input-bordered flex-1" name="stage.visuals.tokenImg" data-stage-field value="{{editingStage.visuals.tokenImg}}" />
-              <button type="button" class="btn btn-sm btn-outline" data-action="browseFile" data-target-input="stage.visuals.tokenImg" data-file-type="imagevideo" data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}">
-                <i class="fa-solid fa-folder-open"></i>
+            <label for="supa-stage-token-img" class="text-xs font-semibold block mb-1" data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.TokenImageTooltip'}}">
+              {{localize "SUPA_TRANSFORM.Stage.TokenImage"}}
+            </label>
+            <div class="flex items-center gap-1.5">
+              <div class="w-9 h-9 rounded border border-base-300 bg-base-200 flex items-center justify-center shrink-0 overflow-hidden">
+                <img src="{{editingStage.visuals.tokenImg}}" alt="{{editingStage.label}}" class="w-full h-full object-cover {{#unless editingStage.visuals.tokenImg}}hidden{{/unless}}" data-field-thumb="stage.visuals.tokenImg" />
+                <i class="fa-solid fa-chess-pawn text-xs opacity-50 {{#if editingStage.visuals.tokenImg}}hidden{{/if}}" data-field-placeholder="stage.visuals.tokenImg" aria-hidden="true"></i>
+              </div>
+              <input id="supa-stage-token-img" type="text" class="input input-sm flex-1 min-w-0" name="stage.visuals.tokenImg" data-stage-field value="{{editingStage.visuals.tokenImg}}" placeholder="{{localize 'SUPA_TRANSFORM.Stage.InheritsBasePlaceholder'}}" />
+              <button
+                type="button"
+                class="btn btn-sm btn-outline shrink-0"
+                data-action="browseFile"
+                data-target-input="stage.visuals.tokenImg"
+                data-file-type="imagevideo"
+                data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                aria-label="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+              >
+                <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline shrink-0 {{#unless hasTokenizer2}}opacity-55{{/unless}}"
+                data-action="openTokenizer"
+                data-target-input="stage.visuals.tokenImg"
+                data-tokenizer-kind="token"
+                data-tooltip="{{#if hasTokenizer2}}{{localize 'SUPA_TRANSFORM.Stage.OpenTokenizer'}}{{else}}{{localize 'SUPA_TRANSFORM.Stage.TokenizerUnavailable'}}{{/if}}"
+                aria-label="{{localize 'SUPA_TRANSFORM.Stage.OpenTokenizer'}}"
+              >
+                <i class="fa-solid fa-user-circle" aria-hidden="true"></i>
               </button>
             </div>
           </div>
+
           <div>
-            <label class="text-xs font-semibold block mb-1">{{localize "SUPA_TRANSFORM.Stage.ActorAvatar"}}</label>
-            <div class="flex gap-1">
-              <input type="text" class="input input-sm input-bordered flex-1" name="stage.visuals.actorImg" data-stage-field value="{{editingStage.visuals.actorImg}}" />
-              <button type="button" class="btn btn-sm btn-outline" data-action="browseFile" data-target-input="stage.visuals.actorImg" data-file-type="image" data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}">
-                <i class="fa-solid fa-folder-open"></i>
+            <label for="supa-stage-actor-img" class="text-xs font-semibold block mb-1" data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.ActorAvatarTooltip'}}">
+              {{localize "SUPA_TRANSFORM.Stage.ActorAvatar"}}
+            </label>
+            <div class="flex items-center gap-1.5">
+              <div class="w-9 h-9 rounded-full border border-base-300 bg-base-200 flex items-center justify-center shrink-0 overflow-hidden">
+                <img src="{{editingStage.visuals.actorImg}}" alt="{{editingStage.label}}" class="w-full h-full object-cover {{#unless editingStage.visuals.actorImg}}hidden{{/unless}}" data-field-thumb="stage.visuals.actorImg" />
+                <i class="fa-solid fa-user text-xs opacity-50 {{#if editingStage.visuals.actorImg}}hidden{{/if}}" data-field-placeholder="stage.visuals.actorImg" aria-hidden="true"></i>
+              </div>
+              <input id="supa-stage-actor-img" type="text" class="input input-sm flex-1 min-w-0" name="stage.visuals.actorImg" data-stage-field value="{{editingStage.visuals.actorImg}}" placeholder="{{localize 'SUPA_TRANSFORM.Stage.InheritsBasePlaceholder'}}" />
+              <button
+                type="button"
+                class="btn btn-sm btn-outline shrink-0"
+                data-action="browseFile"
+                data-target-input="stage.visuals.actorImg"
+                data-file-type="image"
+                data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                aria-label="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+              >
+                <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline shrink-0 {{#unless hasTokenizer2}}opacity-55{{/unless}}"
+                data-action="openTokenizer"
+                data-target-input="stage.visuals.actorImg"
+                data-tokenizer-kind="avatar"
+                data-tooltip="{{#if hasTokenizer2}}{{localize 'SUPA_TRANSFORM.Stage.OpenTokenizer'}}{{else}}{{localize 'SUPA_TRANSFORM.Stage.TokenizerUnavailable'}}{{/if}}"
+                aria-label="{{localize 'SUPA_TRANSFORM.Stage.OpenTokenizer'}}"
+              >
+                <i class="fa-solid fa-user-circle" aria-hidden="true"></i>
               </button>
             </div>
           </div>
@@ -84,91 +190,121 @@
 
         <fieldset class="border border-base-300 rounded-lg p-2.5">
           <legend class="text-xs font-semibold px-1">{{localize "SUPA_TRANSFORM.Stage.NamingGroup"}}</legend>
-          <div class="grid grid-cols-3 gap-2 items-end">
+          <div class="grid grid-cols-1 {{#if isNamingKeepMode}}@sm:grid-cols-2{{else}}@sm:grid-cols-3{{/if}} gap-2 items-end">
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.NameMode"}}</label>
-              <select class="select select-sm select-bordered w-full" name="stage.naming.mode" data-stage-field>
+              <label for="supa-name-mode" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.NameMode"}}</label>
+              <select id="supa-name-mode" class="select select-sm w-full" name="stage.naming.mode" data-stage-field>
                 {{#each nameModes}}
                   <option value="{{value}}" {{#if (eq value ../editingStage.naming.mode)}}selected{{/if}}>{{label}}</option>
                 {{/each}}
               </select>
             </div>
+            {{#if isNamingKeepMode}}
+              <div class="flex items-center h-8">
+                <label class="flex items-center gap-2 cursor-pointer text-xs">
+                  <input type="checkbox" class="checkbox" name="stage.naming.renameActor" data-stage-field {{#if editingStage.naming.renameActor}}checked{{/if}} />
+                  <span>{{localize "SUPA_TRANSFORM.Stage.RenameActor"}}</span>
+                </label>
+              </div>
+            {{/if}}
             {{#if showFullNameInput}}
-              <div class="col-span-2">
-                <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.FullName"}}</label>
-                <input type="text" class="input input-sm input-bordered w-full" name="stage.naming.fullName" data-stage-field value="{{editingStage.naming.fullName}}" />
+              <div class="@sm:col-span-2">
+                <label for="supa-full-name" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.FullName"}}</label>
+                <input id="supa-full-name" type="text" class="input input-sm w-full" name="stage.naming.fullName" data-stage-field value="{{editingStage.naming.fullName}}" />
               </div>
             {{/if}}
             {{#if showPrefixSuffixInputs}}
               <div>
-                <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.Prefix"}}</label>
-                <input type="text" class="input input-sm input-bordered w-full" name="stage.naming.prefix" data-stage-field value="{{editingStage.naming.prefix}}" />
+                <label for="supa-name-prefix" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.Prefix"}}</label>
+                <input id="supa-name-prefix" type="text" class="input input-sm w-full" name="stage.naming.prefix" data-stage-field value="{{editingStage.naming.prefix}}" />
               </div>
               <div>
-                <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.Suffix"}}</label>
-                <input type="text" class="input input-sm input-bordered w-full" name="stage.naming.suffix" data-stage-field value="{{editingStage.naming.suffix}}" />
+                <label for="supa-name-suffix" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.Suffix"}}</label>
+                <input id="supa-name-suffix" type="text" class="input input-sm w-full" name="stage.naming.suffix" data-stage-field value="{{editingStage.naming.suffix}}" />
               </div>
             {{/if}}
           </div>
-          <label class="flex items-center gap-2 mt-2 cursor-pointer text-xs">
-            <input type="checkbox" class="checkbox" name="stage.naming.renameActor" data-stage-field {{#if editingStage.naming.renameActor}}checked{{/if}} />
-            <span>{{localize "SUPA_TRANSFORM.Stage.RenameActor"}}</span>
-          </label>
+          {{#unless isNamingKeepMode}}
+            <label class="flex items-center gap-2 mt-2 cursor-pointer text-xs">
+              <input type="checkbox" class="checkbox" name="stage.naming.renameActor" data-stage-field {{#if editingStage.naming.renameActor}}checked{{/if}} />
+              <span>{{localize "SUPA_TRANSFORM.Stage.RenameActor"}}</span>
+            </label>
+          {{/unless}}
         </fieldset>
 
-        <fieldset class="border border-base-300 rounded-lg p-2.5">
-          <legend class="text-xs font-semibold px-1">{{localize "SUPA_TRANSFORM.Stage.DimensionsGroup"}}</legend>
-          <div class="grid grid-cols-4 gap-2">
+        <!-- Progressive disclosure: Grid Size & Scale -->
+        <details class="supa-disclosure border border-base-300 rounded-lg p-2.5" {{#if hasDimensionsOverride}}open{{/if}}>
+          <summary class="flex items-center justify-between text-xs font-semibold">
+            <span class="flex items-center gap-2">
+              <i class="fa-solid fa-chevron-right text-xs supa-chevron" aria-hidden="true"></i>
+              {{localize "SUPA_TRANSFORM.Stage.DimensionsGroup"}}
+            </span>
+            {{#if hasDimensionsOverride}}
+              <span class="badge badge-xs badge-secondary">{{localize "SUPA_TRANSFORM.Choreography.EnabledBadge"}}</span>
+            {{/if}}
+          </summary>
+          <div class="grid grid-cols-2 @sm:grid-cols-4 gap-2 pt-2.5">
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.Width"}}</label>
-              <input type="number" step="0.5" class="input input-sm input-bordered w-full" name="stage.visuals.width" data-stage-field value="{{editingStage.visuals.width}}" />
+              <label for="supa-stage-width" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.Width"}}</label>
+              <input id="supa-stage-width" type="number" step="0.5" class="input input-sm w-full" name="stage.visuals.width" data-stage-field value="{{editingStage.visuals.width}}" placeholder="1" />
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.Height"}}</label>
-              <input type="number" step="0.5" class="input input-sm input-bordered w-full" name="stage.visuals.height" data-stage-field value="{{editingStage.visuals.height}}" />
+              <label for="supa-stage-height" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.Height"}}</label>
+              <input id="supa-stage-height" type="number" step="0.5" class="input input-sm w-full" name="stage.visuals.height" data-stage-field value="{{editingStage.visuals.height}}" placeholder="1" />
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.ScaleX"}}</label>
-              <input type="number" step="0.05" class="input input-sm input-bordered w-full" name="stage.visuals.scaleX" data-stage-field value="{{editingStage.visuals.scaleX}}" />
+              <label for="supa-stage-scalex" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.ScaleX"}}</label>
+              <input id="supa-stage-scalex" type="number" step="0.05" class="input input-sm w-full" name="stage.visuals.scaleX" data-stage-field value="{{editingStage.visuals.scaleX}}" placeholder="1.0" />
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.ScaleY"}}</label>
-              <input type="number" step="0.05" class="input input-sm input-bordered w-full" name="stage.visuals.scaleY" data-stage-field value="{{editingStage.visuals.scaleY}}" />
+              <label for="supa-stage-scaley" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.ScaleY"}}</label>
+              <input id="supa-stage-scaley" type="number" step="0.05" class="input input-sm w-full" name="stage.visuals.scaleY" data-stage-field value="{{editingStage.visuals.scaleY}}" placeholder="1.0" />
             </div>
           </div>
-        </fieldset>
+        </details>
 
-        <fieldset class="border border-base-300 rounded-lg p-2.5">
-          <legend class="text-xs font-semibold px-1">{{localize "SUPA_TRANSFORM.Stage.DynamicRingGroup"}}</legend>
-          <div class="flex items-center gap-4 mb-2">
-            <label class="flex items-center gap-2 text-xs cursor-pointer">
-              <input type="checkbox" class="checkbox" name="stage.visuals.ring.override" data-stage-field {{#if editingStage.visuals.ring.override}}checked{{/if}} />
-              <span>{{localize "SUPA_TRANSFORM.Stage.RingOverride"}}</span>
-            </label>
-            <label class="flex items-center gap-2 text-xs cursor-pointer">
-              <input type="checkbox" class="checkbox" name="stage.visuals.ring.enabled" data-stage-field {{#if editingStage.visuals.ring.enabled}}checked{{/if}} />
-              <span>{{localize "SUPA_TRANSFORM.Stage.RingEnabled"}}</span>
-            </label>
+        <!-- Progressive disclosure: Dynamic Token Ring -->
+        <details class="supa-disclosure border border-base-300 rounded-lg p-2.5" {{#if hasRingOverride}}open{{/if}}>
+          <summary class="flex items-center justify-between text-xs font-semibold">
+            <span class="flex items-center gap-2">
+              <i class="fa-solid fa-chevron-right text-xs supa-chevron" aria-hidden="true"></i>
+              {{localize "SUPA_TRANSFORM.Stage.DynamicRingGroup"}}
+            </span>
+            {{#if hasRingOverride}}
+              <span class="badge badge-xs badge-secondary">{{localize "SUPA_TRANSFORM.Choreography.EnabledBadge"}}</span>
+            {{/if}}
+          </summary>
+          <div class="pt-2.5">
+            <div class="flex items-center gap-4 mb-2">
+              <label class="flex items-center gap-2 text-xs cursor-pointer">
+                <input type="checkbox" class="checkbox" name="stage.visuals.ring.override" data-stage-field {{#if editingStage.visuals.ring.override}}checked{{/if}} />
+                <span>{{localize "SUPA_TRANSFORM.Stage.RingOverride"}}</span>
+              </label>
+              <label class="flex items-center gap-2 text-xs cursor-pointer">
+                <input type="checkbox" class="checkbox" name="stage.visuals.ring.enabled" data-stage-field {{#if editingStage.visuals.ring.enabled}}checked{{/if}} />
+                <span>{{localize "SUPA_TRANSFORM.Stage.RingEnabled"}}</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-2 @sm:grid-cols-4 gap-2">
+              <div>
+                <label for="supa-ring-color" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.RingColor"}}</label>
+                <input id="supa-ring-color" type="text" class="input input-sm w-full" name="stage.visuals.ring.ringColor" data-stage-field value="{{editingStage.visuals.ring.ringColor}}" placeholder="#ff8800" />
+              </div>
+              <div>
+                <label for="supa-ring-bg" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.RingBackground"}}</label>
+                <input id="supa-ring-bg" type="text" class="input input-sm w-full" name="stage.visuals.ring.backgroundColor" data-stage-field value="{{editingStage.visuals.ring.backgroundColor}}" placeholder="#111111" />
+              </div>
+              <div>
+                <label for="supa-ring-subject" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.RingSubjectTexture"}}</label>
+                <input id="supa-ring-subject" type="text" class="input input-sm w-full" name="stage.visuals.ring.subjectTexture" data-stage-field value="{{editingStage.visuals.ring.subjectTexture}}" placeholder="{{localize 'SUPA_TRANSFORM.Stage.InheritsBasePlaceholder'}}" />
+              </div>
+              <div>
+                <label for="supa-ring-scale" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.RingSubjectScale"}}</label>
+                <input id="supa-ring-scale" type="number" step="0.05" class="input input-sm w-full" name="stage.visuals.ring.subjectScale" data-stage-field value="{{editingStage.visuals.ring.subjectScale}}" placeholder="1.0" />
+              </div>
+            </div>
           </div>
-          <div class="grid grid-cols-4 gap-2">
-            <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.RingColor"}}</label>
-              <input type="text" class="input input-sm input-bordered w-full" name="stage.visuals.ring.ringColor" data-stage-field value="{{editingStage.visuals.ring.ringColor}}" placeholder="#ff8800" />
-            </div>
-            <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.RingBackground"}}</label>
-              <input type="text" class="input input-sm input-bordered w-full" name="stage.visuals.ring.backgroundColor" data-stage-field value="{{editingStage.visuals.ring.backgroundColor}}" placeholder="#111111" />
-            </div>
-            <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.RingSubjectTexture"}}</label>
-              <input type="text" class="input input-sm input-bordered w-full" name="stage.visuals.ring.subjectTexture" data-stage-field value="{{editingStage.visuals.ring.subjectTexture}}" />
-            </div>
-            <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Stage.RingSubjectScale"}}</label>
-              <input type="number" step="0.05" class="input input-sm input-bordered w-full" name="stage.visuals.ring.subjectScale" data-stage-field value="{{editingStage.visuals.ring.subjectScale}}" />
-            </div>
-          </div>
-        </fieldset>
+        </details>
       {{/if}}
 
       {{#if isTabBonuses}}
@@ -179,11 +315,11 @@
         </datalist>
 
         <fieldset class="border border-base-300 rounded-lg p-2.5 flex flex-col gap-2">
-          <legend class="text-xs font-semibold px-1">{{localize "SUPA_TRANSFORM.Bonuses.ManagedEffectsTitle"}}</legend>
+          <legend class="text-xs font-semibold px-1" data-tooltip="{{localize 'SUPA_TRANSFORM.Bonuses.ManagedEffectsHint'}}">{{localize "SUPA_TRANSFORM.Bonuses.ManagedEffectsTitle"}}</legend>
 
           {{#if presetEffectKeys.length}}
             <div class="flex items-center gap-1 flex-wrap">
-              <span class="text-[11px] opacity-70 mr-1">{{localize "SUPA_TRANSFORM.Bonuses.PresetHint"}}:</span>
+              <span class="text-[11px] opacity-75 mr-1">{{localize "SUPA_TRANSFORM.Bonuses.PresetHint"}}:</span>
               {{#each presetEffectKeys}}
                 <button type="button" class="btn btn-xs btn-outline" data-action="applyPresetKey" data-preset-key="{{this}}">+ {{this}}</button>
               {{/each}}
@@ -191,24 +327,31 @@
           {{/if}}
 
           {{#each editingStage.bonuses.managedEffects}}
-            <div class="grid grid-cols-[1fr_110px_90px_70px_32px] gap-1.5 items-center">
-              <input type="text" list="supa-attribute-keys" class="input input-sm input-bordered" name="stage.bonuses.managedEffects.{{@index}}.key" data-stage-field value="{{key}}" placeholder="{{localize 'SUPA_TRANSFORM.Bonuses.AttributeKey'}}" />
-              <select class="select select-sm select-bordered" name="stage.bonuses.managedEffects.{{@index}}.mode" data-stage-field>
+            <div class="grid grid-cols-1 @sm:grid-cols-[1fr_105px_85px_68px_32px] gap-1.5 items-center">
+              <input type="text" list="supa-attribute-keys" class="input input-sm" name="stage.bonuses.managedEffects.{{@index}}.key" data-stage-field value="{{key}}" placeholder="{{localize 'SUPA_TRANSFORM.Bonuses.AttributeKey'}}" aria-label="{{localize 'SUPA_TRANSFORM.Bonuses.AttributeKey'}}" />
+              <select class="select select-sm" name="stage.bonuses.managedEffects.{{@index}}.type" data-stage-field aria-label="{{localize 'SUPA_TRANSFORM.Bonuses.ChangeMode'}}">
                 {{#each ../changeModes}}
-                  <option value="{{value}}" {{#if (eq value ../mode)}}selected{{/if}}>{{label}}</option>
+                  <option value="{{value}}" {{#if (eq value ../type)}}selected{{/if}}>{{label}}</option>
                 {{/each}}
               </select>
-              <input type="text" class="input input-sm input-bordered" name="stage.bonuses.managedEffects.{{@index}}.value" data-stage-field value="{{value}}" placeholder="{{localize 'SUPA_TRANSFORM.Bonuses.Value'}}" />
-              <input type="number" class="input input-sm input-bordered" name="stage.bonuses.managedEffects.{{@index}}.priority" data-stage-field value="{{priority}}" placeholder="{{localize 'SUPA_TRANSFORM.Bonuses.Priority'}}" />
-              <button type="button" class="btn btn-sm btn-ghost text-error px-0" data-action="removeEffectRule" data-rule-index="{{@index}}" data-tooltip="{{localize 'SUPA_TRANSFORM.Bonuses.RemoveRule'}}">
-                <i class="fa-solid fa-xmark"></i>
+              <input type="text" class="input input-sm" name="stage.bonuses.managedEffects.{{@index}}.value" data-stage-field value="{{value}}" placeholder="{{localize 'SUPA_TRANSFORM.Bonuses.Value'}}" aria-label="{{localize 'SUPA_TRANSFORM.Bonuses.Value'}}" />
+              <input type="number" class="input input-sm" name="stage.bonuses.managedEffects.{{@index}}.priority" data-stage-field value="{{priority}}" placeholder="{{localize 'SUPA_TRANSFORM.Bonuses.Priority'}}" aria-label="{{localize 'SUPA_TRANSFORM.Bonuses.Priority'}}" />
+              <button
+                type="button"
+                class="btn btn-sm btn-ghost text-error px-0"
+                data-action="removeEffectRule"
+                data-rule-index="{{@index}}"
+                data-tooltip="{{localize 'SUPA_TRANSFORM.Bonuses.RemoveRule'}}"
+                aria-label="{{localize 'SUPA_TRANSFORM.Bonuses.RemoveRule'}}"
+              >
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
               </button>
             </div>
           {{/each}}
 
           <div>
             <button type="button" class="btn btn-xs btn-outline" data-action="addEffectRule">
-              <i class="fa-solid fa-plus"></i> {{localize "SUPA_TRANSFORM.Bonuses.AddRule"}}
+              <i class="fa-solid fa-plus" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Bonuses.AddRule"}}
             </button>
           </div>
         </fieldset>
@@ -216,7 +359,7 @@
         <fieldset class="border border-base-300 rounded-lg p-2.5">
           <legend class="text-xs font-semibold px-1">{{localize "SUPA_TRANSFORM.Bonuses.LinkedEffectsTitle"}}</legend>
           {{#if actorEffects.length}}
-            <div class="grid grid-cols-2 gap-1.5">
+            <div class="grid grid-cols-1 @sm:grid-cols-2 gap-1.5">
               {{#each actorEffects}}
                 <label class="flex items-center gap-2 text-xs cursor-pointer">
                   <input type="checkbox" class="checkbox" name="stage.bonuses.linkedEffectIds" value="{{id}}" data-stage-field {{#if checked}}checked{{/if}} />
@@ -225,7 +368,7 @@
               {{/each}}
             </div>
           {{else}}
-            <div class="text-xs opacity-70">{{localize "SUPA_TRANSFORM.Bonuses.NoActorEffects"}}</div>
+            <div class="text-xs opacity-75">{{localize "SUPA_TRANSFORM.Bonuses.NoActorEffects"}}</div>
           {{/if}}
         </fieldset>
 
@@ -235,193 +378,460 @@
             <input type="checkbox" class="checkbox" name="stage.bonuses.resourceAction.enabled" data-stage-field {{#if editingStage.bonuses.resourceAction.enabled}}checked{{/if}} />
             <span>{{localize "SUPA_TRANSFORM.Bonuses.EnableResourceAction"}}</span>
           </label>
-          <div class="grid grid-cols-4 gap-2">
+          <div class="grid grid-cols-2 @sm:grid-cols-4 gap-2">
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Bonuses.ResourceValuePath"}}</label>
-              <input type="text" list="supa-attribute-keys" class="input input-sm input-bordered w-full" name="stage.bonuses.resourceAction.valuePath" data-stage-field value="{{editingStage.bonuses.resourceAction.valuePath}}" placeholder="{{presetResourceValuePath}}" />
+              <label for="supa-res-val" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Bonuses.ResourceValuePath"}}</label>
+              <input id="supa-res-val" type="text" list="supa-attribute-keys" class="input input-sm w-full" name="stage.bonuses.resourceAction.valuePath" data-stage-field value="{{editingStage.bonuses.resourceAction.valuePath}}" placeholder="{{presetResourceValuePath}}" />
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Bonuses.ResourceMaxPath"}}</label>
-              <input type="text" list="supa-attribute-keys" class="input input-sm input-bordered w-full" name="stage.bonuses.resourceAction.maxPath" data-stage-field value="{{editingStage.bonuses.resourceAction.maxPath}}" placeholder="{{presetResourceMaxPath}}" />
+              <label for="supa-res-max" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Bonuses.ResourceMaxPath"}}</label>
+              <input id="supa-res-max" type="text" list="supa-attribute-keys" class="input input-sm w-full" name="stage.bonuses.resourceAction.maxPath" data-stage-field value="{{editingStage.bonuses.resourceAction.maxPath}}" placeholder="{{presetResourceMaxPath}}" />
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Bonuses.ResourceMode"}}</label>
-              <select class="select select-sm select-bordered w-full" name="stage.bonuses.resourceAction.mode" data-stage-field>
+              <label for="supa-res-mode" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Bonuses.ResourceMode"}}</label>
+              <select id="supa-res-mode" class="select select-sm w-full" name="stage.bonuses.resourceAction.mode" data-stage-field>
                 {{#each resourceModes}}
                   <option value="{{value}}" {{#if (eq value ../editingStage.bonuses.resourceAction.mode)}}selected{{/if}}>{{label}}</option>
                 {{/each}}
               </select>
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Bonuses.ResourceDelta"}}</label>
-              <input type="number" class="input input-sm input-bordered w-full" name="stage.bonuses.resourceAction.delta" data-stage-field value="{{editingStage.bonuses.resourceAction.delta}}" />
+              <label for="supa-res-delta" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Bonuses.ResourceDelta"}}</label>
+              <input id="supa-res-delta" type="number" class="input input-sm w-full" name="stage.bonuses.resourceAction.delta" data-stage-field value="{{editingStage.bonuses.resourceAction.delta}}" />
             </div>
           </div>
         </fieldset>
 
         <fieldset class="border border-base-300 rounded-lg p-2.5">
           <legend class="text-xs font-semibold px-1">{{localize "SUPA_TRANSFORM.Bonuses.MacroHookTitle"}}</legend>
-          <input type="text" class="input input-sm input-bordered w-full" name="stage.bonuses.onEnterMacroUuid" data-stage-field value="{{editingStage.bonuses.onEnterMacroUuid}}" placeholder="{{localize 'SUPA_TRANSFORM.Bonuses.MacroHookPlaceholder'}}" />
+          <input type="text" class="input input-sm w-full" name="stage.bonuses.onEnterMacroUuid" data-stage-field value="{{editingStage.bonuses.onEnterMacroUuid}}" placeholder="{{localize 'SUPA_TRANSFORM.Bonuses.MacroHookPlaceholder'}}" aria-label="{{localize 'SUPA_TRANSFORM.Bonuses.MacroHookTitle'}}" />
         </fieldset>
       {{/if}}
 
       {{#if isTabChoreography}}
         {{#if showGifWebpHint}}
           <div class="alert bg-warning/15 border border-warning/40 text-xs py-2">
-            <i class="fa-solid fa-triangle-exclamation text-warning"></i>
+            <i class="fa-solid fa-triangle-exclamation text-warning" aria-hidden="true"></i>
             <span>{{localize "SUPA_TRANSFORM.Choreography.GifWebpHint"}}</span>
           </div>
         {{/if}}
 
         <fieldset class="border border-base-300 rounded-lg p-2.5 flex flex-col gap-2">
           <legend class="text-xs font-semibold px-1">{{localize "SUPA_TRANSFORM.Choreography.BurstTitle"}}</legend>
-          <label class="flex items-center gap-2 text-xs cursor-pointer">
-            <input type="checkbox" class="checkbox" name="stage.choreography.burst.enabled" data-stage-field {{#if editingStage.choreography.burst.enabled}}checked{{/if}} />
-            <span>{{localize "SUPA_TRANSFORM.Choreography.EnableBurst"}}</span>
-          </label>
-          <div class="grid grid-cols-4 gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs cursor-pointer">
+              <input type="checkbox" class="checkbox" name="stage.choreography.burst.enabled" data-stage-field data-toggle-section="stage.choreography.burst.enabled" {{#if editingStage.choreography.burst.enabled}}checked{{/if}} />
+              <span>{{localize "SUPA_TRANSFORM.Choreography.EnableBurst"}}</span>
+            </label>
+            <span class="badge badge-xs {{#if editingStage.choreography.burst.enabled}}badge-secondary{{else}}badge-outline border-base-content/30 bg-base-300/70{{/if}}" data-toggle-badge="stage.choreography.burst.enabled">
+              {{#if editingStage.choreography.burst.enabled}}{{localize "SUPA_TRANSFORM.Choreography.EnabledBadge"}}{{else}}{{localize "SUPA_TRANSFORM.Choreography.DisabledBadge"}}{{/if}}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 @sm:grid-cols-4 gap-2 pt-1 {{#unless editingStage.choreography.burst.enabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.burst.enabled">
             <div class="col-span-2">
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.MediaFile"}}</label>
+              <label for="supa-burst-file" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.MediaFile"}}</label>
               <div class="flex gap-1">
-                <input type="text" class="input input-sm input-bordered flex-1" name="stage.choreography.burst.file" data-stage-field value="{{editingStage.choreography.burst.file}}" />
-                <button type="button" class="btn btn-sm btn-outline" data-action="browseFile" data-target-input="stage.choreography.burst.file" data-file-type="imagevideo">
-                  <i class="fa-solid fa-folder-open"></i>
+                <input id="supa-burst-file" type="text" class="input input-sm flex-1" name="stage.choreography.burst.file" data-stage-field value="{{editingStage.choreography.burst.file}}" />
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="browseFile"
+                  data-target-input="stage.choreography.burst.file"
+                  data-file-type="imagevideo"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                >
+                  <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
                 </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="previewMedia"
+                  data-preview-kind="burst"
+                  aria-pressed="false"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                >
+                  <i class="fa-solid fa-play" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div class="hidden mt-1.5 rounded-lg border border-base-300 bg-base-100/90 p-2" data-preview-box="burst">
+                <div class="flex items-center justify-between text-[11px] opacity-75 mb-1">
+                  <span>{{localize "SUPA_TRANSFORM.Choreography.PreviewLabel"}}</span>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-ghost"
+                    data-action="previewMedia"
+                    data-preview-kind="burst"
+                    data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewStop'}}"
+                    aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewStop'}}"
+                  >
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <div class="flex items-center justify-center rounded bg-black/50 h-32 overflow-hidden">
+                  <video class="hidden max-h-32 max-w-full object-contain" data-preview-video autoplay loop muted playsinline></video>
+                  <img class="hidden max-h-32 max-w-full object-contain" data-preview-img alt="{{localize 'SUPA_TRANSFORM.Choreography.PreviewLabel'}}" />
+                </div>
               </div>
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.Layer"}}</label>
-              <select class="select select-sm select-bordered w-full" name="stage.choreography.burst.layer" data-stage-field>
+              <label for="supa-burst-layer" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.Layer"}}</label>
+              <select id="supa-burst-layer" class="select select-sm w-full" name="stage.choreography.burst.layer" data-stage-field>
                 {{#each layerOptions}}
                   <option value="{{value}}" {{#if (eq value ../editingStage.choreography.burst.layer)}}selected{{/if}}>{{label}}</option>
                 {{/each}}
               </select>
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.Scale"}}</label>
-              <input type="number" step="0.1" class="input input-sm input-bordered w-full" name="stage.choreography.burst.scale" data-stage-field value="{{editingStage.choreography.burst.scale}}" />
+              <label for="supa-burst-scale" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.Scale"}}</label>
+              <input id="supa-burst-scale" type="number" step="0.1" class="input input-sm w-full" name="stage.choreography.burst.scale" data-stage-field value="{{editingStage.choreography.burst.scale}}" />
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.SwapDelayMs"}}</label>
-              <input type="number" step="50" class="input input-sm input-bordered w-full" name="stage.choreography.burst.swapDelayMs" data-stage-field value="{{editingStage.choreography.burst.swapDelayMs}}" />
+              <label for="supa-burst-delay" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.SwapDelayMs"}}</label>
+              <input id="supa-burst-delay" type="number" step="50" class="input input-sm w-full" name="stage.choreography.burst.swapDelayMs" data-stage-field value="{{editingStage.choreography.burst.swapDelayMs}}" />
             </div>
-            <label class="flex items-center gap-2 text-xs cursor-pointer col-span-2">
-              <input type="checkbox" class="checkbox" name="stage.choreography.burst.aboveLighting" data-stage-field {{#if editingStage.choreography.burst.aboveLighting}}checked{{/if}} />
-              <span>{{localize "SUPA_TRANSFORM.Choreography.AboveLighting"}}</span>
-            </label>
           </div>
         </fieldset>
 
         <fieldset class="border border-base-300 rounded-lg p-2.5 flex flex-col gap-2">
           <legend class="text-xs font-semibold px-1">{{localize "SUPA_TRANSFORM.Choreography.AuraTitle"}}</legend>
-          <label class="flex items-center gap-2 text-xs cursor-pointer">
-            <input type="checkbox" class="checkbox" name="stage.choreography.aura.enabled" data-stage-field {{#if editingStage.choreography.aura.enabled}}checked{{/if}} />
-            <span>{{localize "SUPA_TRANSFORM.Choreography.EnableAura"}}</span>
-          </label>
-          <div class="grid grid-cols-4 gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs cursor-pointer">
+              <input type="checkbox" class="checkbox" name="stage.choreography.aura.enabled" data-stage-field data-toggle-section="stage.choreography.aura.enabled" {{#if editingStage.choreography.aura.enabled}}checked{{/if}} />
+              <span>{{localize "SUPA_TRANSFORM.Choreography.EnableAura"}}</span>
+            </label>
+            <span class="badge badge-xs {{#if editingStage.choreography.aura.enabled}}badge-secondary{{else}}badge-outline border-base-content/30 bg-base-300/70{{/if}}" data-toggle-badge="stage.choreography.aura.enabled">
+              {{#if editingStage.choreography.aura.enabled}}{{localize "SUPA_TRANSFORM.Choreography.EnabledBadge"}}{{else}}{{localize "SUPA_TRANSFORM.Choreography.DisabledBadge"}}{{/if}}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 @sm:grid-cols-4 gap-2 pt-1 {{#unless editingStage.choreography.aura.enabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.aura.enabled">
             <div class="col-span-2">
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.MediaFile"}}</label>
+              <label for="supa-aura-file" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.MediaFile"}}</label>
               <div class="flex gap-1">
-                <input type="text" class="input input-sm input-bordered flex-1" name="stage.choreography.aura.file" data-stage-field value="{{editingStage.choreography.aura.file}}" />
-                <button type="button" class="btn btn-sm btn-outline" data-action="browseFile" data-target-input="stage.choreography.aura.file" data-file-type="imagevideo">
-                  <i class="fa-solid fa-folder-open"></i>
+                <input id="supa-aura-file" type="text" class="input input-sm flex-1" name="stage.choreography.aura.file" data-stage-field value="{{editingStage.choreography.aura.file}}" />
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="browseFile"
+                  data-target-input="stage.choreography.aura.file"
+                  data-file-type="imagevideo"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                >
+                  <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
                 </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="previewMedia"
+                  data-preview-kind="aura"
+                  aria-pressed="false"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                >
+                  <i class="fa-solid fa-play" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div class="hidden mt-1.5 rounded-lg border border-base-300 bg-base-100/90 p-2" data-preview-box="aura">
+                <div class="flex items-center justify-between text-[11px] opacity-75 mb-1">
+                  <span>{{localize "SUPA_TRANSFORM.Choreography.PreviewLabel"}}</span>
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-ghost"
+                    data-action="previewMedia"
+                    data-preview-kind="aura"
+                    data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewStop'}}"
+                    aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewStop'}}"
+                  >
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                  </button>
+                </div>
+                <div class="flex items-center justify-center rounded bg-black/50 h-32 overflow-hidden">
+                  <video class="hidden max-h-32 max-w-full object-contain" data-preview-video autoplay loop muted playsinline></video>
+                  <img class="hidden max-h-32 max-w-full object-contain" data-preview-img alt="{{localize 'SUPA_TRANSFORM.Choreography.PreviewLabel'}}" />
+                </div>
               </div>
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.Layer"}}</label>
-              <select class="select select-sm select-bordered w-full" name="stage.choreography.aura.layer" data-stage-field>
+              <label for="supa-aura-layer" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.Layer"}}</label>
+              <select id="supa-aura-layer" class="select select-sm w-full" name="stage.choreography.aura.layer" data-stage-field>
                 {{#each layerOptions}}
                   <option value="{{value}}" {{#if (eq value ../editingStage.choreography.aura.layer)}}selected{{/if}}>{{label}}</option>
                 {{/each}}
               </select>
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.Scale"}}</label>
-              <input type="number" step="0.1" class="input input-sm input-bordered w-full" name="stage.choreography.aura.scale" data-stage-field value="{{editingStage.choreography.aura.scale}}" />
+              <label for="supa-aura-scale" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.Scale"}}</label>
+              <input id="supa-aura-scale" type="number" step="0.1" class="input input-sm w-full" name="stage.choreography.aura.scale" data-stage-field value="{{editingStage.choreography.aura.scale}}" />
             </div>
           </div>
         </fieldset>
 
         <fieldset class="border border-base-300 rounded-lg p-2.5">
           <legend class="text-xs font-semibold px-1">{{localize "SUPA_TRANSFORM.Choreography.AudioTitle"}}</legend>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-1 @sm:grid-cols-3 gap-2">
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.SfxFile"}}</label>
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <label for="supa-sfx-file" class="text-xs whitespace-nowrap">{{localize "SUPA_TRANSFORM.Choreography.SfxFile"}}</label>
+                <span class="text-[11px] supa-num opacity-75 whitespace-nowrap {{#unless sfxSourceShortLabel}}hidden{{/unless}}" data-sfx-source-duration data-tooltip="{{sfxSourceDurationTooltip}}">{{sfxSourceShortLabel}}</span>
+              </div>
+              <input type="hidden" name="stage.choreography.audio.sfxSourceDurationMs" data-stage-field value="{{editingStage.choreography.audio.sfxSourceDurationMs}}" />
               <div class="flex gap-1">
-                <input type="text" class="input input-sm input-bordered flex-1" name="stage.choreography.audio.sfxFile" data-stage-field value="{{editingStage.choreography.audio.sfxFile}}" />
-                <button type="button" class="btn btn-sm btn-outline" data-action="browseFile" data-target-input="stage.choreography.audio.sfxFile" data-file-type="audio">
-                  <i class="fa-solid fa-folder-open"></i>
+                <input id="supa-sfx-file" type="text" class="input input-sm flex-1" name="stage.choreography.audio.sfxFile" data-stage-field value="{{editingStage.choreography.audio.sfxFile}}" />
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="browseFile"
+                  data-target-input="stage.choreography.audio.sfxFile"
+                  data-file-type="audio"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                >
+                  <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="previewMedia"
+                  data-preview-kind="sfx"
+                  aria-pressed="false"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                >
+                  <i class="fa-solid fa-play" aria-hidden="true"></i>
                 </button>
               </div>
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.SfxVolume"}}</label>
-              <input type="range" min="0" max="1" step="0.05" class="range range-xs w-full" name="stage.choreography.audio.sfxVolume" data-stage-field value="{{editingStage.choreography.audio.sfxVolume}}" />
+              <div class="flex items-center justify-between text-xs mb-1">
+                <label for="supa-sfx-vol">{{localize "SUPA_TRANSFORM.Choreography.SfxVolume"}}</label>
+                <span class="supa-num font-semibold opacity-85" data-volume-readout="stage.choreography.audio.sfxVolume">{{sfxVolumePct}}</span>
+              </div>
+              <input id="supa-sfx-vol" type="range" min="0" max="1" step="0.05" class="range range-xs w-full" name="stage.choreography.audio.sfxVolume" data-stage-field data-volume-slider value="{{editingStage.choreography.audio.sfxVolume}}" aria-valuetext="{{sfxVolumePct}}" />
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.SfxDelayMs"}}</label>
-              <input type="number" step="50" class="input input-sm input-bordered w-full" name="stage.choreography.audio.sfxDelayMs" data-stage-field value="{{editingStage.choreography.audio.sfxDelayMs}}" />
+              <label for="supa-sfx-delay" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.SfxDelayMs"}}</label>
+              <input id="supa-sfx-delay" type="number" step="50" class="input input-sm w-full" name="stage.choreography.audio.sfxDelayMs" data-stage-field value="{{editingStage.choreography.audio.sfxDelayMs}}" />
             </div>
-            <div class="col-span-2">
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.AmbientFile"}}</label>
+            <div class="@sm:col-span-3 flex flex-col gap-2 pt-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="flex items-center gap-2 text-xs cursor-pointer">
+                  <input type="checkbox" class="checkbox" name="stage.choreography.audio.sfxMaxDurationEnabled" data-stage-field data-toggle-section="stage.choreography.audio.sfxMaxDurationEnabled" {{#if editingStage.choreography.audio.sfxMaxDurationEnabled}}checked{{/if}} />
+                  <span>{{localize "SUPA_TRANSFORM.Choreography.SfxLimitDuration"}}</span>
+                </label>
+                <span class="text-[11px] supa-num opacity-80 {{#unless editingStage.choreography.audio.sfxMaxDurationEnabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxMaxDurationEnabled" data-sfx-clip-readout>{{sfxClipSecondsLabel}} / {{sfxTimelineTotalSeconds}}</span>
+              </div>
+
+              <div class="rounded-lg border border-base-300 bg-base-200/60 p-2.5 flex flex-col gap-2 {{#unless editingStage.choreography.audio.sfxMaxDurationEnabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxMaxDurationEnabled">
+                <div class="flex items-center justify-between gap-2 text-[11px] supa-num opacity-85">
+                  <div class="flex items-center gap-3">
+                    <span>{{localize "SUPA_TRANSFORM.Choreography.SfxInLabel"}}: <strong data-sfx-in-readout>{{sfxInLabel}}</strong></span>
+                    <span>{{localize "SUPA_TRANSFORM.Choreography.SfxOutLabel"}}: <strong data-sfx-out-readout>{{sfxOutLabel}}</strong></span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-primary font-semibold" data-sfx-live-time></span>
+                    <span class="opacity-70">{{localize "SUPA_TRANSFORM.Choreography.SfxScrubHint"}}</span>
+                  </div>
+                </div>
+
+                <div class="supa-sfx-timeline relative h-12 rounded-md border border-base-300 bg-base-100 select-none touch-none overflow-visible" data-sfx-timeline>
+                  <div class="supa-sfx-waveform absolute inset-0 flex items-center justify-between gap-[1px] px-1 pointer-events-none" data-sfx-waveform>
+                    {{#each sfxWaveformBars}}
+                      <span class="supa-sfx-wave-bar {{#if inRange}}supa-sfx-wave-active{{/if}}" style="height: {{height}}%;"></span>
+                    {{/each}}
+                  </div>
+                  <div
+                    class="supa-sfx-dim absolute inset-y-0 left-0 pointer-events-none rounded-l-md"
+                    data-sfx-dim-left
+                    style="width: {{sfxInPct}}%;"
+                  ></div>
+                  <div
+                    class="supa-sfx-dim absolute inset-y-0 pointer-events-none rounded-r-md"
+                    data-sfx-dim-right
+                    style="left: {{sfxOutPct}}%; width: {{sfxRightDimWidthPct}}%;"
+                  ></div>
+                  <div
+                    class="absolute inset-y-0 bg-primary/15 border-x border-primary/70 pointer-events-none"
+                    data-sfx-range-fill
+                    style="left: {{sfxInPct}}%; width: {{sfxRangeWidthPct}}%;"
+                  ></div>
+                  <div
+                    class="supa-sfx-fade-zone absolute inset-y-0 pointer-events-none {{#unless sfxFadeWidthPct}}hidden{{/unless}}"
+                    data-sfx-fade-fill
+                    style="left: {{sfxFadeStartPct}}%; width: {{sfxFadeWidthPct}}%;"
+                  ></div>
+                  <div
+                    class="hidden absolute inset-y-0 w-0.5 bg-base-content pointer-events-none z-10"
+                    data-sfx-playhead
+                    style="left: {{sfxInPct}}%;"
+                  ></div>
+                  <button
+                    type="button"
+                    role="slider"
+                    tabindex="0"
+                    class="supa-sfx-handle supa-sfx-handle-in"
+                    data-sfx-handle="in"
+                    style="left: {{sfxInPct}}%;"
+                    aria-label="{{localize 'SUPA_TRANSFORM.Choreography.SfxInMarker'}}"
+                    aria-valuemin="0"
+                    aria-valuemax="{{editingStage.choreography.audio.sfxEndMs}}"
+                    aria-valuenow="{{editingStage.choreography.audio.sfxStartMs}}"
+                    aria-valuetext="{{sfxInLabel}}"
+                    data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxInMarker'}}"
+                  >
+                    <span aria-hidden="true">IN</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="slider"
+                    tabindex="0"
+                    class="supa-sfx-handle supa-sfx-handle-out"
+                    data-sfx-handle="out"
+                    style="left: {{sfxOutPct}}%;"
+                    aria-label="{{localize 'SUPA_TRANSFORM.Choreography.SfxOutMarker'}}"
+                    aria-valuemin="{{editingStage.choreography.audio.sfxStartMs}}"
+                    aria-valuemax="{{sfxTimelineTotalMs}}"
+                    aria-valuenow="{{editingStage.choreography.audio.sfxEndMs}}"
+                    aria-valuetext="{{sfxOutLabel}}"
+                    data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxOutMarker'}}"
+                  >
+                    <span aria-hidden="true">OUT</span>
+                  </button>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1">
+                    <button type="button" class="btn btn-xs btn-outline" data-action="previewMedia" data-preview-kind="sfxFull" aria-pressed="false" data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxListenFullHint'}}">
+                      <i class="fa-solid fa-play" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Choreography.SfxListenFull"}}
+                    </button>
+                    <button type="button" class="btn btn-xs btn-outline" data-action="markSfxPoint" data-mark-kind="in" data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxMarkInHint'}}">
+                      <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Choreography.SfxMarkIn"}}
+                    </button>
+                    <button type="button" class="btn btn-xs btn-outline" data-action="markSfxPoint" data-mark-kind="out" data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxMarkOutHint'}}">
+                      <i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Choreography.SfxMarkOut"}}
+                    </button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label for="supa-sfx-start-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxInMs"}}</label>
+                    <input id="supa-sfx-start-ms" type="number" min="0" step="50" class="input input-xs w-20" name="stage.choreography.audio.sfxStartMs" data-stage-field value="{{editingStage.choreography.audio.sfxStartMs}}" />
+                    <label for="supa-sfx-end-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxOutMs"}}</label>
+                    <input id="supa-sfx-end-ms" type="number" min="50" step="50" class="input input-xs w-20" name="stage.choreography.audio.sfxEndMs" data-stage-field value="{{editingStage.choreography.audio.sfxEndMs}}" />
+                    <button type="button" class="btn btn-xs btn-ghost" data-action="resetSfxRange" data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.SfxResetRange'}}" aria-label="{{localize 'SUPA_TRANSFORM.Choreography.SfxResetRange'}}">
+                      <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-2 text-xs cursor-pointer">
+                  <input type="checkbox" class="checkbox" name="stage.choreography.audio.sfxFadeOut" data-stage-field data-toggle-section="stage.choreography.audio.sfxFadeOut" {{#if editingStage.choreography.audio.sfxFadeOut}}checked{{/if}} />
+                  <span>{{localize "SUPA_TRANSFORM.Choreography.SfxFadeOut"}}</span>
+                </label>
+                <div class="flex items-center gap-2 {{#unless editingStage.choreography.audio.sfxFadeOut}}hidden{{/unless}}" data-toggle-body="stage.choreography.audio.sfxFadeOut">
+                  <label for="supa-sfx-fadeout-ms" class="text-xs opacity-85">{{localize "SUPA_TRANSFORM.Choreography.SfxFadeOutMs"}}</label>
+                  <input id="supa-sfx-fadeout-ms" type="number" min="0" step="50" class="input input-sm w-28" name="stage.choreography.audio.sfxFadeOutMs" data-stage-field value="{{editingStage.choreography.audio.sfxFadeOutMs}}" />
+                </div>
+              </div>
+            </div>
+            <div class="@sm:col-span-2">
+              <label for="supa-ambient-file" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.AmbientFile"}}</label>
               <div class="flex gap-1">
-                <input type="text" class="input input-sm input-bordered flex-1" name="stage.choreography.audio.ambientFile" data-stage-field value="{{editingStage.choreography.audio.ambientFile}}" />
-                <button type="button" class="btn btn-sm btn-outline" data-action="browseFile" data-target-input="stage.choreography.audio.ambientFile" data-file-type="audio">
-                  <i class="fa-solid fa-folder-open"></i>
+                <input id="supa-ambient-file" type="text" class="input input-sm flex-1" name="stage.choreography.audio.ambientFile" data-stage-field value="{{editingStage.choreography.audio.ambientFile}}" />
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="browseFile"
+                  data-target-input="stage.choreography.audio.ambientFile"
+                  data-file-type="audio"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Stage.PickFile'}}"
+                >
+                  <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline"
+                  data-action="previewMedia"
+                  data-preview-kind="ambient"
+                  aria-pressed="false"
+                  data-tooltip="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                  aria-label="{{localize 'SUPA_TRANSFORM.Choreography.PreviewPlay'}}"
+                >
+                  <i class="fa-solid fa-play" aria-hidden="true"></i>
                 </button>
               </div>
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.AmbientVolume"}}</label>
-              <input type="range" min="0" max="1" step="0.05" class="range range-xs w-full" name="stage.choreography.audio.ambientVolume" data-stage-field value="{{editingStage.choreography.audio.ambientVolume}}" />
+              <div class="flex items-center justify-between text-xs mb-1">
+                <label for="supa-ambient-vol">{{localize "SUPA_TRANSFORM.Choreography.AmbientVolume"}}</label>
+                <span class="supa-num font-semibold opacity-85" data-volume-readout="stage.choreography.audio.ambientVolume">{{ambientVolumePct}}</span>
+              </div>
+              <input id="supa-ambient-vol" type="range" min="0" max="1" step="0.05" class="range range-xs w-full" name="stage.choreography.audio.ambientVolume" data-stage-field data-volume-slider value="{{editingStage.choreography.audio.ambientVolume}}" aria-valuetext="{{ambientVolumePct}}" />
             </div>
           </div>
         </fieldset>
 
         <fieldset class="border border-base-300 rounded-lg p-2.5 flex flex-col gap-2">
           <legend class="text-xs font-semibold px-1">{{localize "SUPA_TRANSFORM.Choreography.CameraTitle"}}</legend>
-          <label class="flex items-center gap-2 text-xs cursor-pointer">
-            <input type="checkbox" class="checkbox" name="stage.choreography.camera.enabled" data-stage-field {{#if editingStage.choreography.camera.enabled}}checked{{/if}} />
-            <span>{{localize "SUPA_TRANSFORM.Choreography.EnableCamera"}}</span>
-          </label>
-          <div class="grid grid-cols-5 gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-xs cursor-pointer">
+              <input type="checkbox" class="checkbox" name="stage.choreography.camera.enabled" data-stage-field data-toggle-section="stage.choreography.camera.enabled" {{#if editingStage.choreography.camera.enabled}}checked{{/if}} />
+              <span>{{localize "SUPA_TRANSFORM.Choreography.EnableCamera"}}</span>
+            </label>
+            <span class="badge badge-xs {{#if editingStage.choreography.camera.enabled}}badge-secondary{{else}}badge-outline border-base-content/30 bg-base-300/70{{/if}}" data-toggle-badge="stage.choreography.camera.enabled">
+              {{#if editingStage.choreography.camera.enabled}}{{localize "SUPA_TRANSFORM.Choreography.EnabledBadge"}}{{else}}{{localize "SUPA_TRANSFORM.Choreography.DisabledBadge"}}{{/if}}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 @sm:grid-cols-5 gap-2 pt-1 {{#unless editingStage.choreography.camera.enabled}}hidden{{/unless}}" data-toggle-body="stage.choreography.camera.enabled">
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.CameraDurationMs"}}</label>
-              <input type="number" step="100" class="input input-sm input-bordered w-full" name="stage.choreography.camera.durationMs" data-stage-field value="{{editingStage.choreography.camera.durationMs}}" />
+              <label for="supa-cam-duration" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.CameraDurationMs"}}</label>
+              <input id="supa-cam-duration" type="number" step="100" class="input input-sm w-full" name="stage.choreography.camera.durationMs" data-stage-field value="{{editingStage.choreography.camera.durationMs}}" />
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.CameraScale"}}</label>
-              <input type="number" step="0.05" class="input input-sm input-bordered w-full" name="stage.choreography.camera.scale" data-stage-field value="{{editingStage.choreography.camera.scale}}" />
+              <label for="supa-cam-scale" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.CameraScale"}}</label>
+              <input id="supa-cam-scale" type="number" step="0.05" class="input input-sm w-full" name="stage.choreography.camera.scale" data-stage-field value="{{editingStage.choreography.camera.scale}}" />
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.CameraAudience"}}</label>
-              <select class="select select-sm select-bordered w-full" name="stage.choreography.camera.audience" data-stage-field>
+              <label for="supa-cam-audience" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.CameraAudience"}}</label>
+              <select id="supa-cam-audience" class="select select-sm w-full" name="stage.choreography.camera.audience" data-stage-field>
                 {{#each audienceOptions}}
                   <option value="{{value}}" {{#if (eq value ../editingStage.choreography.camera.audience)}}selected{{/if}}>{{label}}</option>
                 {{/each}}
               </select>
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.CameraPostBehavior"}}</label>
-              <select class="select select-sm select-bordered w-full" name="stage.choreography.camera.postBehavior" data-stage-field>
+              <label for="supa-cam-post" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.CameraPostBehavior"}}</label>
+              <select id="supa-cam-post" class="select select-sm w-full" name="stage.choreography.camera.postBehavior" data-stage-field>
                 {{#each postBehaviorOptions}}
                   <option value="{{value}}" {{#if (eq value ../editingStage.choreography.camera.postBehavior)}}selected{{/if}}>{{label}}</option>
                 {{/each}}
               </select>
             </div>
             <div>
-              <label class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.ReturnDelayMs"}}</label>
-              <input type="number" step="100" class="input input-sm input-bordered w-full" name="stage.choreography.camera.returnDelayMs" data-stage-field value="{{editingStage.choreography.camera.returnDelayMs}}" />
+              <label for="supa-cam-return" class="text-xs block mb-1">{{localize "SUPA_TRANSFORM.Choreography.ReturnDelayMs"}}</label>
+              <input id="supa-cam-return" type="number" step="100" class="input input-sm w-full" name="stage.choreography.camera.returnDelayMs" data-stage-field value="{{editingStage.choreography.camera.returnDelayMs}}" />
             </div>
           </div>
         </fieldset>
       {{/if}}
-    </div>
+        </div>
+      </div>
+    {{/if}}
+  </div>
 
-    <footer class="flex justify-end gap-2 pt-2 border-t border-base-300 shrink-0">
-      <button type="submit" class="btn btn-sm btn-primary">
-        <i class="fa-solid fa-floppy-disk"></i> {{localize "SUPA_TRANSFORM.Manager.SaveChanges"}}
+  {{#if editingStage}}
+    <footer class="supa-footer flex items-center justify-between gap-2 pt-2 border-t border-base-300 shrink-0" data-dirty-indicator data-dirty="{{#if isDirty}}true{{else}}false{{/if}}">
+      <div class="flex items-center gap-2 text-xs">
+        <span class="badge badge-xs badge-warning supa-dirty-only">{{localize "SUPA_TRANSFORM.Manager.UnsavedChanges"}}</span>
+        <button type="button" class="btn btn-xs btn-ghost supa-dirty-only" data-action="discardChanges">
+          {{localize "SUPA_TRANSFORM.Manager.DiscardChanges"}}
+        </button>
+        <span class="opacity-70 supa-clean-only">{{localize "SUPA_TRANSFORM.Manager.AllChangesSaved"}}</span>
+      </div>
+      <button type="submit" class="btn btn-sm btn-outline supa-save-btn">
+        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> {{localize "SUPA_TRANSFORM.Manager.SaveChanges"}}
       </button>
     </footer>
   {{/if}}

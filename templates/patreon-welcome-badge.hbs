@@ -1,0 +1,59 @@
+<div class="{{moduleId}} p-4 flex flex-col gap-3 bg-base-100 text-base-content" data-theme="{{themeName}}">
+  <div class="flex items-start gap-3">
+    <div class="w-10 h-10 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0 text-base">
+      <i class="fa-solid fa-masks-theater" aria-hidden="true"></i>
+    </div>
+    <div class="min-w-0 flex-1">
+      <h2 class="text-sm font-bold leading-snug m-0 border-none">{{localize "SUPA_TRANSFORM.Patreon.Title"}}</h2>
+      <p class="text-xs opacity-80 m-0 mt-1 leading-relaxed">{{localize "SUPA_TRANSFORM.Patreon.Subtitle"}}</p>
+    </div>
+  </div>
+
+  <ul class="flex flex-col gap-1.5 text-xs bg-base-200/70 border border-base-300 rounded-lg p-3 m-0 list-none">
+    <li class="flex items-start gap-2">
+      <i class="fa-solid fa-image text-primary mt-0.5 shrink-0" aria-hidden="true"></i>
+      <span>{{localize "SUPA_TRANSFORM.Patreon.HighlightVisuals"}}</span>
+    </li>
+    <li class="flex items-start gap-2">
+      <i class="fa-solid fa-shield-halved text-primary mt-0.5 shrink-0" aria-hidden="true"></i>
+      <span>{{localize "SUPA_TRANSFORM.Patreon.HighlightEffects"}}</span>
+    </li>
+    <li class="flex items-start gap-2">
+      <i class="fa-solid fa-film text-primary mt-0.5 shrink-0" aria-hidden="true"></i>
+      <span>{{localize "SUPA_TRANSFORM.Patreon.HighlightChoreography"}}</span>
+    </li>
+  </ul>
+
+  <div class="rounded-lg border border-primary/30 bg-primary/10 p-3 flex items-center justify-between gap-3 flex-wrap">
+    <div class="flex items-center gap-2 min-w-0 flex-1">
+      <i class="fa-brands fa-patreon text-primary text-base shrink-0" aria-hidden="true"></i>
+      <span class="text-xs leading-snug">{{localize "SUPA_TRANSFORM.Patreon.Body"}}</span>
+    </div>
+    <a
+      href="{{patreonUrl}}"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="btn btn-xs btn-primary shrink-0"
+      data-action="visit"
+    >
+      <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+      {{localize "SUPA_TRANSFORM.Patreon.VisitButton"}}
+    </a>
+  </div>
+
+  <footer class="flex items-center justify-between gap-3 pt-2 border-t border-base-300 flex-wrap">
+    <label class="flex items-center gap-2 text-xs cursor-pointer select-none">
+      <input type="checkbox" class="checkbox checkbox-sm" data-welcome-dont-show {{#if dontShowChecked}}checked{{/if}} />
+      <span>{{localize "SUPA_TRANSFORM.Patreon.DontShowAgain"}}</span>
+    </label>
+    <div class="flex items-center gap-2">
+      <button type="button" class="btn btn-sm btn-outline" data-action="openManager">
+        <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+        {{localize "SUPA_TRANSFORM.Patreon.OpenManagerButton"}}
+      </button>
+      <button type="button" class="btn btn-sm btn-primary" data-action="dismiss">
+        {{localize "SUPA_TRANSFORM.Patreon.DismissButton"}}
+      </button>
+    </div>
+  </footer>
+</div>

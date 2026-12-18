@@ -12,6 +12,38 @@ import {
 } from "../constants.mjs";
 import { getSetting } from "../settings.mjs";
 
+const LEGACY_MODE_TO_TYPE = {
+  0: "custom",
+  1: "multiply",
+  2: "add",
+  3: "downgrade",
+  4: "upgrade",
+  5: "override",
+  6: "subtract"
+};
+
+/**
+ * Normalize an ActiveEffect change type, converting legacy v13 numeric modes to v14 string types.
+ * @param {string|undefined|null} rawType
+ * @param {number|string|undefined|null} rawMode
+ * @returns {string}
+ */
+export function normalizeEffectChangeType(rawType, rawMode) {
+  if (typeof rawType === "string" && rawType.trim().length > 0) {
+    return rawType.trim();
+  }
+  if (rawMode !== undefined && rawMode !== null && rawMode !== "") {
+    if (typeof rawMode === "string" && Number.isNaN(Number(rawMode)) && rawMode.trim().length > 0) {
+      return rawMode.trim();
+    }
+    const num = Number(rawMode);
+    if (Number.isInteger(num) && Object.hasOwn(LEGACY_MODE_TO_TYPE, num)) {
+      return LEGACY_MODE_TO_TYPE[num];
+    }
+  }
+  return "add";
+}
+
 function generateId() {
   return globalThis.foundry?.utils?.randomID?.() ?? Math.random().toString(36).slice(2, 10);
 }
@@ -41,6 +73,12 @@ function toNullableString(value) {
 export function createDefaultStage(index = 1, overrides = {}) {
   const defaultDuration = getSetting(SETTINGS.DEFAULT_CAMERA_DURATION, 2500);
   const defaultScale = getSetting(SETTINGS.DEFAULT_CAMERA_SCALE, 1.5);
+  const defaultBurstLayer = getSetting(SETTINGS.DEFAULT_BURST_LAYER, CHOREOGRAPHY_LAYERS.ABOVE);
+  const defaultAuraLayer = getSetting(SETTINGS.DEFAULT_AURA_LAYER, CHOREOGRAPHY_LAYERS.BELOW);
+  const defaultVfxScale = Number(getSetting(SETTINGS.DEFAULT_VFX_SCALE, 1.5)) || 1.5;
+  const defaultSwapDelayMs = Math.max(0, Number(getSetting(SETTINGS.DEFAULT_SWAP_DELAY_MS, 0)) || 0);
+  const defaultAudience = getSetting(SETTINGS.DEFAULT_CAMERA_AUDIENCE, CAMERA_AUDIENCE.ALL);
+  const defaultPostBehavior = getSetting(SETTINGS.DEFAULT_CAMERA_POST_BEHAVIOR, CAMERA_POST_BEHAVIOR.STAY);
 
   const base = {
     id: generateId(),
@@ -86,22 +124,27 @@ export function createDefaultStage(index = 1, overrides = {}) {
       burst: {
         enabled: false,
         file: null,
-        layer: CHOREOGRAPHY_LAYERS.ABOVE,
-        aboveLighting: true,
-        scale: 1.5,
-        swapDelayMs: 0
+        layer: defaultBurstLayer,
+        scale: defaultVfxScale,
+        swapDelayMs: defaultSwapDelayMs
       },
       aura: {
         enabled: false,
         file: null,
-        layer: CHOREOGRAPHY_LAYERS.BELOW,
-        aboveLighting: true,
-        scale: 1.5
+        layer: defaultAuraLayer,
+        scale: defaultVfxScale
       },
       audio: {
         sfxFile: null,
         sfxVolume: 0.8,
         sfxDelayMs: 0,
+        sfxFadeOut: false,
+        sfxFadeOutMs: 1000,
+        sfxMaxDurationEnabled: false,
+        sfxStartMs: 0,
+        sfxEndMs: 2000,
+        sfxMaxDurationMs: 2000,
+        sfxSourceDurationMs: null,
         ambientFile: null,
         ambientVolume: 0.5
       },
@@ -109,8 +152,8 @@ export function createDefaultStage(index = 1, overrides = {}) {
         enabled: false,
         durationMs: defaultDuration,
         scale: defaultScale,
-        audience: CAMERA_AUDIENCE.ALL,
-        postBehavior: CAMERA_POST_BEHAVIOR.STAY,
+        audience: defaultAudience,
+        postBehavior: defaultPostBehavior,
         returnDelayMs: 1200
       }
     }
@@ -187,7 +230,7 @@ export function normalizeStage(rawStage, index) {
           .filter((e) => e && typeof e.key === "string" && e.key.trim().length > 0)
           .map((e) => ({
             key: e.key.trim(),
-            mode: Number.isFinite(Number(e.mode)) ? Number(e.mode) : 2,
+            type: normalizeEffectChangeType(e.type, e.mode),
             value: String(e.value ?? "0"),
             priority: toNullableNumber(e.priority)
           }));
@@ -213,7 +256,6 @@ export function normalizeStage(rawStage, index) {
         enabled: Boolean(s.choreography?.burst?.enabled),
         file: toNullableString(s.choreography?.burst?.file),
         layer: s.choreography?.burst?.layer === CHOREOGRAPHY_LAYERS.BELOW ? CHOREOGRAPHY_LAYERS.BELOW : CHOREOGRAPHY_LAYERS.ABOVE,
-        aboveLighting: s.choreography?.burst?.aboveLighting !== false,
         scale: toNullableNumber(s.choreography?.burst?.scale) ?? 1.5,
         swapDelayMs: Math.max(0, Number(s.choreography?.burst?.swapDelayMs) || 0)
       },
@@ -221,16 +263,41 @@ export function normalizeStage(rawStage, index) {
         enabled: Boolean(s.choreography?.aura?.enabled),
         file: toNullableString(s.choreography?.aura?.file),
         layer: s.choreography?.aura?.layer === CHOREOGRAPHY_LAYERS.ABOVE ? CHOREOGRAPHY_LAYERS.ABOVE : CHOREOGRAPHY_LAYERS.BELOW,
-        aboveLighting: s.choreography?.aura?.aboveLighting !== false,
         scale: toNullableNumber(s.choreography?.aura?.scale) ?? 1.5
       },
-      audio: {
-        sfxFile: toNullableString(s.choreography?.audio?.sfxFile),
-        sfxVolume: Math.min(1, Math.max(0, toNullableNumber(s.choreography?.audio?.sfxVolume) ?? 0.8)),
-        sfxDelayMs: Math.max(0, Number(s.choreography?.audio?.sfxDelayMs) || 0),
-        ambientFile: toNullableString(s.choreography?.audio?.ambientFile),
-        ambientVolume: Math.min(1, Math.max(0, toNullableNumber(s.choreography?.audio?.ambientVolume) ?? 0.5))
-      },
+      audio: (() => {
+        const rawFadeOutMs = toNullableNumber(s.choreography?.audio?.sfxFadeOutMs);
+        const rawStartMs = toNullableNumber(s.choreography?.audio?.sfxStartMs);
+        const rawEndMs = toNullableNumber(s.choreography?.audio?.sfxEndMs);
+        const rawMaxDurationMs = toNullableNumber(s.choreography?.audio?.sfxMaxDurationMs);
+        const rawSourceDurationMs = toNullableNumber(s.choreography?.audio?.sfxSourceDurationMs);
+        const sfxSourceDurationMs = rawSourceDurationMs !== null && rawSourceDurationMs > 0
+          ? Math.round(rawSourceDurationMs)
+          : null;
+        const sfxStartMs = rawStartMs === null ? 0 : Math.max(0, Math.round(rawStartMs));
+        let sfxEndMs;
+        if (rawEndMs !== null) {
+          sfxEndMs = Math.max(sfxStartMs + 1, Math.round(rawEndMs));
+        } else if (rawMaxDurationMs !== null) {
+          sfxEndMs = sfxStartMs + Math.max(1, Math.round(rawMaxDurationMs));
+        } else {
+          sfxEndMs = sfxSourceDurationMs ? Math.max(sfxStartMs + 1, sfxSourceDurationMs) : sfxStartMs + 2000;
+        }
+        return {
+          sfxFile: toNullableString(s.choreography?.audio?.sfxFile),
+          sfxVolume: Math.min(1, Math.max(0, toNullableNumber(s.choreography?.audio?.sfxVolume) ?? 0.8)),
+          sfxDelayMs: Math.max(0, Number(s.choreography?.audio?.sfxDelayMs) || 0),
+          sfxFadeOut: Boolean(s.choreography?.audio?.sfxFadeOut),
+          sfxFadeOutMs: rawFadeOutMs === null ? 1000 : Math.max(0, Math.round(rawFadeOutMs)),
+          sfxMaxDurationEnabled: Boolean(s.choreography?.audio?.sfxMaxDurationEnabled),
+          sfxStartMs,
+          sfxEndMs,
+          sfxMaxDurationMs: Math.max(1, sfxEndMs - sfxStartMs),
+          sfxSourceDurationMs,
+          ambientFile: toNullableString(s.choreography?.audio?.ambientFile),
+          ambientVolume: Math.min(1, Math.max(0, toNullableNumber(s.choreography?.audio?.ambientVolume) ?? 0.5))
+        };
+      })(),
       camera: {
         enabled: Boolean(s.choreography?.camera?.enabled),
         durationMs: Math.max(100, Number(s.choreography?.camera?.durationMs) || base.choreography.camera.durationMs),

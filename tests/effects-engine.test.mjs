@@ -43,7 +43,7 @@ test("effects-engine creates v14 ActiveEffect#system.changes, toggles linked eff
     stageLabel: "Awakened",
     stageImg: "tokens/s2.webp",
     managedEffects: [
-      { key: "system.attributes.ac.bonus", mode: CONST.ACTIVE_EFFECT_MODES.ADD, value: "4", priority: 20 }
+      { key: "system.attributes.ac.bonus", type: "add", value: "4", priority: 20 }
     ],
     linkedEffectIds: ["eff-pre"],
     capturedLinkedStates: {}
@@ -55,6 +55,7 @@ test("effects-engine creates v14 ActiveEffect#system.changes, toggles linked eff
   const managed = actor.effects.find((e) => e.getFlag("supa-token-transformation", "managed") === true);
   assert.ok(managed, "Managed ActiveEffect should be created");
   assert.equal(managed.system.changes[0].key, "system.attributes.ac.bonus");
+  assert.equal(managed.system.changes[0].type, "add");
   assert.equal(managed.system.changes[0].value, "4");
   assert.equal(managed.changes, undefined, "Must use v14 system.changes, not legacy changes");
 
