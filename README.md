@@ -10,7 +10,30 @@ Multi-stage, 1-click boss and NPC token transformations for **Foundry VTT v14**.
 - **Transition Choreography (`Sequencer 4.x` + `socketlib`):** Play above/below-token burst animations (with configurable `swapDelayMs`), persistent auras, SFX/ambient audio, and optional slow camera zoom/pan for GM & players.
 - **Macros, Compendium & Portability:** Includes a generic Macro Compendium (`packs/transformation-macros`), 1-click/auto-generated World Macros, and JSON Profile export/import.
 
-## Documentation
-- [PRD](docs/PRD.md)
-- [Technical Specification](docs/TECH-SPEC.md)
-- [Domain Glossary](GLOSSARY.md)
+## Requirements
+- **Foundry VTT:** v14 (`minimum: 14`, `verified: 14`)
+- **Required Modules:**
+  - `sequencer` (`>= 4.0.2`)
+  - `socketlib` (`>= 1.1.4`)
+
+## Installation
+Install directly in Foundry VTT via the Manifest URL:
+`https://github.com/ajtopper/supa-token-transformation/releases/latest/download/module.json`
+
+## System Schema References
+Verified Actor schema paths for common Active Effect and resource rules:
+- [D&D 5e (`dnd5e`)](docs/schemas/dnd5e.md)
+- [Pathfinder 2e (`pf2e`)](docs/schemas/pf2e.md)
+- [Tormenta20 (`tormenta20`)](docs/schemas/tormenta20.md)
+
+## Development
+```bash
+npm install
+npm run build
+npm test
+npm run package
+```
+
+## Changelog & License
+- [Changelog](CHANGELOG.md)
+- [MIT License](LICENSE.txt)
