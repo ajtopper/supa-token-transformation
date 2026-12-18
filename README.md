@@ -8,7 +8,9 @@ Whether you are running a **multi-phase boss fight**, a **mythic ascension**, a 
 
 ## Demo
 
-- **[▶ Watch the Demo Video (WebM, 7.44 MB)](demo/demo-supa-token-transformation.webm)** — Live demonstration of **Supa Token Transformation** in Foundry VTT v14.
+https://github.com/user-attachments/assets/517fb4ce-86ad-4d0b-addd-d45fac579160
+
+*Fallback link (for offline/in-app viewers): [demo-supa-token-transformation.webm](demo/demo-supa-token-transformation.webm)*
 
 ---
 
