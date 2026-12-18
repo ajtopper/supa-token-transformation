@@ -1,5 +1,7 @@
-2026/12/16-00:22:46.052 4d08 Recovering log #84
-2026/12/16-00:22:46.052 4d08 Level-0 table #86: started
-2026/12/16-00:22:46.057 4d08 Level-0 table #86: 953 bytes OK
-2026/12/16-00:22:46.061 4d08 Delete type=0 #84
-2026/12/16-00:22:46.061 4d08 Delete type=3 #82
+2026/12/17-23:14:34.737 edf4 Log #90: 7 ops saved to Table #92 OK
+2026/12/17-23:14:34.739 edf4 Archiving C:\Users\ajtop\OneDrive\Documents\foundry-vtt-dev\Data\modules\supa-token-transformation\packs\transformation-macros/000090.log: OK
+2026/12/17-23:14:34.740 edf4 Table #5: 7 entries OK
+2026/12/17-23:14:34.750 edf4 Table #91: 1 entries OK
+2026/12/17-23:14:34.750 edf4 Table #92: 7 entries OK
+2026/12/17-23:14:34.754 edf4 Archiving C:\Users\ajtop\OneDrive\Documents\foundry-vtt-dev\Data\modules\supa-token-transformation\packs\transformation-macros/MANIFEST-000088: OK
+2026/12/17-23:14:34.758 edf4 **** Repaired leveldb C:\Users\ajtop\OneDrive\Documents\foundry-vtt-dev\Data\modules\supa-token-transformation\packs\transformation-macros; recovered 3 files; 2253 bytes. Some data may have been lost. ****

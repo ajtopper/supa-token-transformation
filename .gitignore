@@ -5,3 +5,12 @@ node_modules/
 dist/
 .scratch/
 .impeccable/
+
+# Foundry VTT LevelDB compendium files
+packs/**/*.ldb
+packs/**/CURRENT
+packs/**/LOCK
+packs/**/LOG
+packs/**/LOG.old
+packs/**/MANIFEST-*
+packs/**/lost/
