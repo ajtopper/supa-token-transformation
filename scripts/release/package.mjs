@@ -46,7 +46,22 @@ export async function createReleasePackage({ outputZip = OUTPUT_ZIP } = {}) {
       archive.directory(path.join(ROOT_DIR, "templates"), `${MODULE_PREFIX}/templates`);
     }
     if (fs.existsSync(path.join(ROOT_DIR, "packs"))) {
-      archive.directory(path.join(ROOT_DIR, "packs"), `${MODULE_PREFIX}/packs`);
+      archive.directory(path.join(ROOT_DIR, "packs"), `${MODULE_PREFIX}/packs`, (entry) => {
+        const normalized = entry.name.replace(/\\/g, "/").replace(/\/$/, "");
+        if (
+          normalized === "LOCK"
+          || normalized.endsWith("/LOCK")
+          || normalized === "lost"
+          || normalized.startsWith("lost/")
+          || normalized.endsWith("/lost")
+          || normalized.includes("/lost/")
+          || normalized.endsWith("/LOG.old")
+          || normalized === "LOG.old"
+        ) {
+          return false;
+        }
+        return entry;
+      });
     }
 
     archive.file(path.join(ROOT_DIR, "lang", "en.json"), { name: `${MODULE_PREFIX}/lang/en.json` });
@@ -54,7 +69,8 @@ export async function createReleasePackage({ outputZip = OUTPUT_ZIP } = {}) {
 
     // Scripts (excluding scripts/release/, tests/, src/, .scratch/)
     archive.directory(path.join(ROOT_DIR, "scripts"), `${MODULE_PREFIX}/scripts`, (entry) => {
-      if (entry.name.startsWith("release/") || entry.name.startsWith("release\\")) {
+      const normalized = entry.name.replace(/\\/g, "/").replace(/\/$/, "");
+      if (normalized === "release" || normalized.startsWith("release/")) {
         return false;
       }
       return entry;
